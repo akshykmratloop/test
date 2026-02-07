@@ -4,7 +4,11 @@ import {
   type Subscription, type InsertSubscription, type UsageRecord, type InsertUsage,
   type Payment, type InsertPayment, type PaymentReminder, type InsertReminder,
   type Country, type InsertCountry, type SimInventory, type InsertSimInventory,
-  users, partners, kycRecords, plans, subscriptions, usageRecords, payments, paymentReminders, countries, simInventory
+  type PartnerApiKey, type InsertPartnerApiKey,
+  type PartnerSubUser, type InsertPartnerSubUser,
+  type PaymentLink, type InsertPaymentLink,
+  users, partners, kycRecords, plans, subscriptions, usageRecords, payments, paymentReminders, countries, simInventory,
+  partnerApiKeys, partnerSubUsers, paymentLinks
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gte, lte, desc, sql, ne, isNull, inArray } from "drizzle-orm";
@@ -64,6 +68,23 @@ export interface IStorage {
 
   getAllUsers(): Promise<User[]>;
   updateUser(id: string, data: Partial<User>): Promise<User>;
+
+  getPartnerApiKeys(partnerId: string): Promise<PartnerApiKey[]>;
+  getPartnerApiKeyByHash(keyHash: string): Promise<PartnerApiKey | undefined>;
+  createPartnerApiKey(key: InsertPartnerApiKey): Promise<PartnerApiKey>;
+  updatePartnerApiKey(id: string, data: Partial<PartnerApiKey>): Promise<PartnerApiKey>;
+  deletePartnerApiKey(id: string): Promise<void>;
+
+  getPartnerSubUsers(partnerId: string): Promise<PartnerSubUser[]>;
+  getPartnerSubUser(id: string): Promise<PartnerSubUser | undefined>;
+  createPartnerSubUser(sub: InsertPartnerSubUser): Promise<PartnerSubUser>;
+  updatePartnerSubUser(id: string, data: Partial<PartnerSubUser>): Promise<PartnerSubUser>;
+  deletePartnerSubUser(id: string): Promise<void>;
+
+  getPaymentLinks(partnerId: string): Promise<PaymentLink[]>;
+  getPaymentLinkByToken(token: string): Promise<PaymentLink | undefined>;
+  createPaymentLink(link: InsertPaymentLink): Promise<PaymentLink>;
+  updatePaymentLink(id: string, data: Partial<PaymentLink>): Promise<PaymentLink>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -308,6 +329,71 @@ export class DatabaseStorage implements IStorage {
   async updateUser(id: string, data: Partial<User>): Promise<User> {
     const [u] = await db.update(users).set(data).where(eq(users.id, id)).returning();
     return u;
+  }
+
+  async getPartnerApiKeys(partnerId: string): Promise<PartnerApiKey[]> {
+    return db.select().from(partnerApiKeys).where(eq(partnerApiKeys.partnerId, partnerId)).orderBy(desc(partnerApiKeys.createdAt));
+  }
+
+  async getPartnerApiKeyByHash(keyHash: string): Promise<PartnerApiKey | undefined> {
+    const [key] = await db.select().from(partnerApiKeys).where(eq(partnerApiKeys.keyHash, keyHash));
+    return key || undefined;
+  }
+
+  async createPartnerApiKey(key: InsertPartnerApiKey): Promise<PartnerApiKey> {
+    const [k] = await db.insert(partnerApiKeys).values(key).returning();
+    return k;
+  }
+
+  async updatePartnerApiKey(id: string, data: Partial<PartnerApiKey>): Promise<PartnerApiKey> {
+    const [k] = await db.update(partnerApiKeys).set(data).where(eq(partnerApiKeys.id, id)).returning();
+    return k;
+  }
+
+  async deletePartnerApiKey(id: string): Promise<void> {
+    await db.delete(partnerApiKeys).where(eq(partnerApiKeys.id, id));
+  }
+
+  async getPartnerSubUsers(partnerId: string): Promise<PartnerSubUser[]> {
+    return db.select().from(partnerSubUsers).where(eq(partnerSubUsers.partnerId, partnerId)).orderBy(desc(partnerSubUsers.createdAt));
+  }
+
+  async getPartnerSubUser(id: string): Promise<PartnerSubUser | undefined> {
+    const [sub] = await db.select().from(partnerSubUsers).where(eq(partnerSubUsers.id, id));
+    return sub || undefined;
+  }
+
+  async createPartnerSubUser(sub: InsertPartnerSubUser): Promise<PartnerSubUser> {
+    const [s] = await db.insert(partnerSubUsers).values(sub).returning();
+    return s;
+  }
+
+  async updatePartnerSubUser(id: string, data: Partial<PartnerSubUser>): Promise<PartnerSubUser> {
+    const [s] = await db.update(partnerSubUsers).set(data).where(eq(partnerSubUsers.id, id)).returning();
+    return s;
+  }
+
+  async deletePartnerSubUser(id: string): Promise<void> {
+    await db.delete(partnerSubUsers).where(eq(partnerSubUsers.id, id));
+  }
+
+  async getPaymentLinks(partnerId: string): Promise<PaymentLink[]> {
+    return db.select().from(paymentLinks).where(eq(paymentLinks.partnerId, partnerId)).orderBy(desc(paymentLinks.createdAt));
+  }
+
+  async getPaymentLinkByToken(token: string): Promise<PaymentLink | undefined> {
+    const [link] = await db.select().from(paymentLinks).where(eq(paymentLinks.token, token));
+    return link || undefined;
+  }
+
+  async createPaymentLink(link: InsertPaymentLink): Promise<PaymentLink> {
+    const [l] = await db.insert(paymentLinks).values(link).returning();
+    return l;
+  }
+
+  async updatePaymentLink(id: string, data: Partial<PaymentLink>): Promise<PaymentLink> {
+    const [l] = await db.update(paymentLinks).set(data).where(eq(paymentLinks.id, id)).returning();
+    return l;
   }
 }
 
