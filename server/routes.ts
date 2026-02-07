@@ -1047,6 +1047,117 @@ export async function registerRoutes(
     }
   });
 
+  // Affiliate routes
+  function generateAffiliateCode(): string {
+    return randomBytes(6).toString("base64url").substring(0, 8).toUpperCase();
+  }
+
+  app.get("/api/affiliates/summary", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const allPartners = await storage.getPartners();
+      const allReferrals = await storage.getAffiliateReferrals();
+      const totalPartners = allPartners.filter(p => p.affiliateCode).length;
+      const totalClicks = allReferrals.length;
+      const totalSignups = allReferrals.filter(r => r.status === "signed_up" || r.status === "subscribed" || r.status === "converted").length;
+      const totalConversions = allReferrals.filter(r => r.status === "converted").length;
+      const totalRevenue = allReferrals.reduce((sum, r) => sum + parseFloat(r.attributedRevenue || "0"), 0);
+      const totalCommissions = allReferrals.reduce((sum, r) => sum + parseFloat(r.commissionEarned || "0"), 0);
+      const conversionRate = totalClicks > 0 ? ((totalConversions / totalClicks) * 100).toFixed(1) : "0.0";
+
+      const partnerAffiliates = allPartners
+        .filter(p => p.affiliateCode)
+        .map(p => {
+          const partnerRefs = allReferrals.filter(r => r.partnerId === p.id);
+          return {
+            partnerId: p.id,
+            companyName: p.companyName,
+            affiliateCode: p.affiliateCode,
+            tier: p.tier,
+            isActive: p.isActive,
+            logoUrl: p.logoUrl,
+            colorTheme: p.colorTheme,
+            clicks: partnerRefs.length,
+            signups: partnerRefs.filter(r => r.status === "signed_up" || r.status === "subscribed" || r.status === "converted").length,
+            conversions: partnerRefs.filter(r => r.status === "converted").length,
+            revenue: partnerRefs.reduce((s, r) => s + parseFloat(r.attributedRevenue || "0"), 0).toFixed(2),
+            commissions: partnerRefs.reduce((s, r) => s + parseFloat(r.commissionEarned || "0"), 0).toFixed(2),
+          };
+        });
+
+      res.json({
+        summary: { totalPartners, totalClicks, totalSignups, totalConversions, conversionRate, totalRevenue: totalRevenue.toFixed(2), totalCommissions: totalCommissions.toFixed(2) },
+        partners: partnerAffiliates,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/affiliates/:partnerId/referrals", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const referrals = await storage.getAffiliateReferrals(req.params.partnerId);
+      res.json(referrals);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/affiliates/generate-code/:partnerId", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const partner = await storage.getPartner(req.params.partnerId);
+      if (!partner) return res.status(404).json({ message: "Partner not found" });
+      let code = generateAffiliateCode();
+      let existing = await storage.getPartnerByAffiliateCode(code);
+      let attempts = 0;
+      while (existing && attempts < 10) {
+        code = generateAffiliateCode();
+        existing = await storage.getPartnerByAffiliateCode(code);
+        attempts++;
+      }
+      const updated = await storage.updatePartner(req.params.partnerId, { affiliateCode: code });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/affiliates/track", async (req, res) => {
+    try {
+      const { code, email } = req.body;
+      if (!code) return res.status(400).json({ message: "Affiliate code required" });
+      const partner = await storage.getPartnerByAffiliateCode(code);
+      if (!partner) return res.status(404).json({ message: "Invalid affiliate code" });
+      const referral = await storage.createAffiliateReferral({
+        partnerId: partner.id,
+        affiliateCode: code,
+        referredEmail: email || null,
+        status: "clicked",
+        ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
+        userAgent: req.headers["user-agent"] || null,
+      });
+      res.json(referral);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/affiliates/referrals/:id", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const { status, referredUserId, referredEmail, attributedRevenue, commissionEarned } = req.body;
+      const data: any = {};
+      if (status) data.status = status;
+      if (referredUserId) data.referredUserId = referredUserId;
+      if (referredEmail) data.referredEmail = referredEmail;
+      if (attributedRevenue !== undefined) data.attributedRevenue = attributedRevenue;
+      if (commissionEarned !== undefined) data.commissionEarned = commissionEarned;
+      if (status === "converted") data.convertedAt = new Date();
+      const referral = await storage.updateAffiliateReferral(req.params.id, data);
+      res.json(referral);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   app.get("/api/partners/:id/api-keys", requireAuth, async (req, res) => {
     try {
       const keys = await storage.getPartnerApiKeys(req.params.id);
