@@ -99,3 +99,4 @@ shared/
 - 2026-02-07: Each partner has a unique affiliate code and shareable link (e.g., /refer/TECHCON1)
 - 2026-02-07: Added affiliate_referrals table tracking clicks, signups, subscriptions, and conversions with revenue attribution
 - 2026-02-07: Affiliate page shows summary metrics (active affiliates, clicks, conversions, revenue), partner link table with copy/regenerate actions, and referral detail dialog
+- 2026-02-07: Improved Partner Mode (admin impersonation): sidebar now shows partner menu only, header shows partner name, data is fully scoped to the impersonated partner across all endpoints (dashboard, customers, commissions, payments, reports), country filter and data residency banners hidden in partner mode, auto-navigates to partner dashboard on enter/exit

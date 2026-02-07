@@ -76,6 +76,7 @@ type DatePreset = "lifetime" | "month" | "custom";
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const isImpersonating = !!(user as any)?.impersonatedPartnerId;
   const [selectedCountry, setSelectedCountry] = useState("all");
   const [datePreset, setDatePreset] = useState<DatePreset>("lifetime");
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
@@ -154,14 +155,17 @@ export default function DashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-foreground" data-testid="text-dashboard-title">
-            {user?.role === "admin" ? "Admin Dashboard" : user?.role === "partner" ? "Partner Dashboard" : "My Dashboard"}
+            {isImpersonating ? "Partner Dashboard" : user?.role === "admin" ? "Admin Dashboard" : user?.role === "partner" ? "Partner Dashboard" : "My Dashboard"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Welcome back, {user?.firstName}. {selectedCountry === "all" ? "Here's your global overview." : `Viewing ${selectedCountryName} data.`}
+            {isImpersonating
+              ? `Viewing as ${(user as any).impersonatedPartnerName}. Partner-scoped data below.`
+              : `Welcome back, ${user?.firstName}. ${selectedCountry === "all" ? "Here's your global overview." : `Viewing ${selectedCountryName} data.`}`
+            }
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {user?.role === "admin" && (
+          {user?.role === "admin" && !isImpersonating && (
             <Select value={selectedCountry} onValueChange={setSelectedCountry}>
               <SelectTrigger className="w-48" data-testid="select-country-filter">
                 <div className="flex items-center gap-2">
@@ -375,7 +379,7 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
-      {user?.role === "admin" && selectedCountry === "all" && (
+      {user?.role === "admin" && !isImpersonating && selectedCountry === "all" && (
         <div className="flex items-center gap-3 p-3 border rounded-md bg-muted/30" data-testid="banner-federated">
           <Shield className="h-4 w-4 text-primary shrink-0" />
           <div className="flex-1">
@@ -395,7 +399,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {user?.role === "admin" && selectedCountry !== "all" && (
+      {user?.role === "admin" && !isImpersonating && selectedCountry !== "all" && (
         <div className="flex items-center gap-3 p-3 border rounded-md bg-muted/30" data-testid="banner-residency">
           <Shield className="h-4 w-4 text-primary shrink-0" />
           <div className="flex-1">

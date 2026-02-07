@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LogOut, Eye } from "lucide-react";
+import { useLocation } from "wouter";
 
 import LoginPage from "@/pages/login";
 import DashboardPage from "@/pages/dashboard";
@@ -62,11 +63,14 @@ function Router() {
 
 function ImpersonationBanner() {
   const { user, refetchUser } = useAuth();
+  const [, setLocation] = useLocation();
 
   const exitMutation = useMutation({
     mutationFn: async () => { await apiRequest("POST", "/api/admin/exit-impersonation"); },
     onSuccess: () => {
+      queryClient.invalidateQueries();
       refetchUser();
+      setLocation("/");
     },
   });
 

@@ -23,10 +23,12 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useLocation } from "wouter";
 
 export default function PartnersPage() {
   const { toast } = useToast();
   const { refetchUser } = useAuth();
+  const [, setLocation] = useLocation();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
@@ -190,8 +192,10 @@ export default function PartnersPage() {
       return res.json();
     },
     onSuccess: (data) => {
-      toast({ title: `Switched to partner mode: ${data.partnerName}` });
+      queryClient.invalidateQueries();
       refetchUser();
+      toast({ title: `Switched to partner mode: ${data.partnerName}` });
+      setLocation("/");
     },
   });
 

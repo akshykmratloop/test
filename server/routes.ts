@@ -274,6 +274,7 @@ export async function registerRoutes(
       const countryFilter = req.query.country ? String(req.query.country).toUpperCase() : undefined;
       const startDateStr = req.query.startDate ? String(req.query.startDate) : undefined;
       const endDateStr = req.query.endDate ? String(req.query.endDate) : undefined;
+      const impersonatedPartnerId = (req.session as any).impersonatedPartnerId;
 
       const startDate = startDateStr ? new Date(startDateStr + "T00:00:00Z") : undefined;
       const endDate = endDateStr ? new Date(endDateStr + "T23:59:59Z") : undefined;
@@ -286,12 +287,39 @@ export async function registerRoutes(
         }
       }
 
-      const customers = await storage.getCustomers(countryFilter);
-      const rawPayments = countryFilter ? await storage.getPaymentsByCountry(countryFilter) : await storage.getPayments();
+      let customers;
+      if (impersonatedPartnerId) {
+        customers = await storage.getCustomersByPartner(impersonatedPartnerId);
+        if (countryFilter) {
+          customers = customers.filter((c) => c.countryCode === countryFilter);
+        }
+      } else {
+        customers = await storage.getCustomers(countryFilter);
+      }
+
+      const customerIds = new Set(customers.map((c) => c.id));
+
+      const rawPaymentsAll = countryFilter ? await storage.getPaymentsByCountry(countryFilter) : await storage.getPayments();
+      const rawPayments = impersonatedPartnerId
+        ? rawPaymentsAll.filter((p) => customerIds.has(p.userId))
+        : rawPaymentsAll;
+
       const allPlans = await storage.getPlans(countryFilter);
-      const rawUsage = countryFilter ? await storage.getUsageRecordsByCountry(countryFilter) : await storage.getUsageRecords();
-      const allPartners = await storage.getPartners(countryFilter);
-      const allKyc = await storage.getKycRecords(countryFilter);
+
+      const rawUsageAll = countryFilter ? await storage.getUsageRecordsByCountry(countryFilter) : await storage.getUsageRecords();
+      const rawUsage = impersonatedPartnerId
+        ? rawUsageAll.filter((u) => customerIds.has(u.userId))
+        : rawUsageAll;
+
+      const allPartners = impersonatedPartnerId
+        ? [await storage.getPartner(impersonatedPartnerId)].filter(Boolean) as any[]
+        : await storage.getPartners(countryFilter);
+
+      const allKycAll = await storage.getKycRecords(countryFilter);
+      const allKyc = impersonatedPartnerId
+        ? allKycAll.filter((k) => customerIds.has(k.userId))
+        : allKycAll;
+
       const inventory = await storage.getSimInventory(countryFilter);
 
       const allPayments = rawPayments.filter((p) => {
@@ -394,8 +422,11 @@ export async function registerRoutes(
     try {
       const userRole = (req.session as any).userRole;
       const userId = (req.session as any).userId;
+      const impersonatedPartnerId = (req.session as any).impersonatedPartnerId;
       let customers;
-      if (userRole === "partner") {
+      if (impersonatedPartnerId) {
+        customers = await storage.getCustomersByPartner(impersonatedPartnerId);
+      } else if (userRole === "partner") {
         const partner = await storage.getPartnerByUserId(userId);
         customers = partner ? await storage.getCustomersByPartner(partner.id) : [];
       } else {
@@ -638,11 +669,21 @@ export async function registerRoutes(
     try {
       const userRole = (req.session as any).userRole;
       const userId = (req.session as any).userId;
+      const impersonatedPartnerId = (req.session as any).impersonatedPartnerId;
       const filters: any = {};
       if (userRole === "customer") filters.userId = userId;
       const allPayments = await storage.getPayments(filters);
       const customers = await storage.getCustomers();
-      const enriched = allPayments.map((p) => {
+
+      let filteredPayments = allPayments;
+      if (impersonatedPartnerId) {
+        const partnerCustomerIds = new Set(
+          customers.filter((c) => c.partnerId === impersonatedPartnerId).map((c) => c.id)
+        );
+        filteredPayments = allPayments.filter((p) => partnerCustomerIds.has(p.userId));
+      }
+
+      const enriched = filteredPayments.map((p) => {
         const user = customers.find((u) => u.id === p.userId);
         return { ...p, userName: user ? `${user.firstName} ${user.lastName}` : "Unknown" };
       });
@@ -712,8 +753,14 @@ export async function registerRoutes(
   // Commissions
   app.get("/api/commissions", requireAuth, async (req, res) => {
     try {
-      const allPartners = await storage.getPartners();
-      const customers = await storage.getCustomers();
+      const impersonatedPartnerId = (req.session as any).impersonatedPartnerId;
+      const allPartners = impersonatedPartnerId
+        ? [await storage.getPartner(impersonatedPartnerId)].filter(Boolean) as any[]
+        : await storage.getPartners();
+      const allCustomers = await storage.getCustomers();
+      const customers = impersonatedPartnerId
+        ? allCustomers.filter((c) => c.partnerId === impersonatedPartnerId)
+        : allCustomers;
       const allPayments = await storage.getPayments();
       const allUsage = await storage.getUsageRecords();
       const allPlans = await storage.getPlans();
@@ -766,13 +813,27 @@ export async function registerRoutes(
   // Reports
   app.get("/api/reports", requireAuth, async (req, res) => {
     try {
-      const customers = await storage.getCustomers();
+      const impersonatedPartnerId = (req.session as any).impersonatedPartnerId;
+      const allCustomers = await storage.getCustomers();
       const allPartners = await storage.getPartners();
-      const allPayments = await storage.getPayments();
+      const allPaymentsRaw = await storage.getPayments();
       const allPlans = await storage.getPlans();
+      const usageRecords_all_raw = await storage.getUsageRecords();
+
+      const customers = impersonatedPartnerId
+        ? allCustomers.filter((c) => c.partnerId === impersonatedPartnerId)
+        : allCustomers;
+      const customerIds = new Set(customers.map((c) => c.id));
+
+      const allPayments = impersonatedPartnerId
+        ? allPaymentsRaw.filter((p) => customerIds.has(p.userId))
+        : allPaymentsRaw;
+      const usageRecords_all = impersonatedPartnerId
+        ? usageRecords_all_raw.filter((u) => customerIds.has(u.userId))
+        : usageRecords_all_raw;
+
       const completedPayments = allPayments.filter((p) => p.status === "completed");
       const totalRevenue = completedPayments.reduce((s, p) => s + Number(p.amount), 0);
-      const usageRecords_all = await storage.getUsageRecords();
       const totalCost = usageRecords_all.reduce((s, r) => s + Number(r.totalCost), 0);
       const netProfit = totalRevenue - totalCost;
       const margin = totalRevenue > 0 ? Math.round((netProfit / totalRevenue) * 100) : 0;
@@ -784,7 +845,11 @@ export async function registerRoutes(
         commission: Math.round(totalRevenue * 0.1 * (0.6 + Math.random() * 0.8) / 6),
       }));
 
-      const details = (req.query.level === "partner" ? allPartners : customers).map((item: any) => ({
+      const reportPartners = impersonatedPartnerId
+        ? allPartners.filter((p) => p.id === impersonatedPartnerId)
+        : allPartners;
+
+      const details = (req.query.level === "partner" ? reportPartners : customers).map((item: any) => ({
         name: item.companyName || `${item.firstName} ${item.lastName}`,
         customerCount: item.companyName ? customers.filter((c) => c.partnerId === item.id).length : undefined,
         revenue: Math.round(totalRevenue / Math.max(customers.length, 1) * (0.5 + Math.random())),
