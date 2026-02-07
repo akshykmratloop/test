@@ -89,7 +89,7 @@ function CountryAffiliateCard({ country, affiliateCode }: { country: any; affili
         <Badge variant="secondary" className="text-[10px] font-mono">{country.code}</Badge>
       </div>
       <div className="flex flex-col items-center gap-3">
-        <div className="bg-white p-3 rounded-md" data-testid={`qr-${country.code}`}>
+        <div className="bg-white p-3 rounded-md relative" data-testid={`qr-${country.code}`}>
           <QRCodeSVG
             value={referralUrl}
             size={140}
@@ -97,6 +97,24 @@ function CountryAffiliateCard({ country, affiliateCode }: { country: any; affili
             includeMargin={false}
             fgColor={qrColor}
           />
+          {country.qrInitials && (
+            <div
+              className="absolute inset-0 flex items-center justify-center pointer-events-none"
+              data-testid={`qr-initials-${country.code}`}
+            >
+              <span
+                className="font-bold leading-none px-1"
+                style={{
+                  color: country.qrInitialsColor || "#000000",
+                  fontSize: country.qrInitials.length > 3 ? "11px" : "14px",
+                  backgroundColor: "white",
+                  borderRadius: "2px",
+                }}
+              >
+                {country.qrInitials}
+              </span>
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-1.5">
           <div className="h-3 w-3 rounded-sm border" style={{ backgroundColor: qrColor }} />

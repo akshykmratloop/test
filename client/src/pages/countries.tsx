@@ -26,6 +26,8 @@ interface CountrySummary {
   complianceFramework: string | null;
   domain: string | null;
   brandColor: string | null;
+  qrInitials: string | null;
+  qrInitialsColor: string | null;
   isActive: boolean;
   customerCount: number;
   partnerCount: number;
@@ -39,7 +41,7 @@ export default function CountriesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState({
     code: "", name: "", currency: "GBP", currencySymbol: "£",
-    taxEngine: "", taxRate: "0", domain: "", brandColor: "#3b82f6",
+    taxEngine: "", taxRate: "0", domain: "", brandColor: "#3b82f6", qrInitials: "", qrInitialsColor: "#ffffff",
   });
 
   const { data: countries, isLoading } = useQuery<CountrySummary[]>({
@@ -54,7 +56,7 @@ export default function CountriesPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/countries/summary"] });
       queryClient.invalidateQueries({ queryKey: ["/api/countries"] });
       setDialogOpen(false);
-      setForm({ code: "", name: "", currency: "GBP", currencySymbol: "£", taxEngine: "", taxRate: "0", domain: "", brandColor: "#3b82f6" });
+      setForm({ code: "", name: "", currency: "GBP", currencySymbol: "£", taxEngine: "", taxRate: "0", domain: "", brandColor: "#3b82f6", qrInitials: "", qrInitialsColor: "#ffffff" });
       toast({ title: "Country added successfully" });
     },
   });
@@ -261,6 +263,23 @@ export default function CountriesPage() {
                   data-testid="input-country-brand-color"
                 />
                 <Input value={form.brandColor} onChange={(e) => setForm({ ...form, brandColor: e.target.value })} placeholder="#3b82f6" className="flex-1 font-mono" data-testid="input-country-brand-color-hex" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>QR Initials</Label>
+              <Input value={form.qrInitials} onChange={(e) => setForm({ ...form, qrInitials: e.target.value })} placeholder="e.g. UK, AU, USA, Travel" data-testid="input-country-qr-initials" />
+            </div>
+            <div className="space-y-2">
+              <Label>QR Initials Color</Label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="color"
+                  value={form.qrInitialsColor || "#ffffff"}
+                  onChange={(e) => setForm({ ...form, qrInitialsColor: e.target.value })}
+                  className="h-9 w-12 rounded-md border cursor-pointer"
+                  data-testid="input-country-qr-initials-color"
+                />
+                <Input value={form.qrInitialsColor} onChange={(e) => setForm({ ...form, qrInitialsColor: e.target.value })} placeholder="#ffffff" className="flex-1 font-mono" data-testid="input-country-qr-initials-color-hex" />
               </div>
             </div>
           </div>

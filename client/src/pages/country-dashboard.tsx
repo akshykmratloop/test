@@ -56,7 +56,7 @@ export default function CountryDashboardPage() {
   const { toast } = useToast();
   const countryCode = params?.code?.toUpperCase() || "";
   const [editOpen, setEditOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ taxEngine: "", taxRate: "", currency: "", currencySymbol: "", domain: "", brandColor: "" });
+  const [editForm, setEditForm] = useState({ taxEngine: "", taxRate: "", currency: "", currencySymbol: "", domain: "", brandColor: "", qrInitials: "", qrInitialsColor: "#ffffff" });
 
   const { data: stats, isLoading } = useQuery<any>({
     queryKey: ["/api/dashboard/stats", countryCode],
@@ -162,6 +162,8 @@ export default function CountryDashboardPage() {
                   currencySymbol: countryData.currencySymbol,
                   domain: countryData.domain || "",
                   brandColor: countryData.brandColor || "",
+                  qrInitials: countryData.qrInitials || "",
+                  qrInitialsColor: countryData.qrInitialsColor || "#ffffff",
                 });
               }
               setEditOpen(true);
@@ -263,6 +265,15 @@ export default function CountryDashboardPage() {
               <div className="flex items-center gap-2">
                 {countryData?.brandColor && <div className="h-4 w-4 rounded-sm border" style={{ backgroundColor: countryData.brandColor }} />}
                 <p className="text-sm font-medium text-foreground font-mono" data-testid="text-config-brand-color">{countryData?.brandColor || "Not set"}</p>
+              </div>
+            </div>
+            <div>
+              <span className="text-xs text-muted-foreground">QR Initials</span>
+              <div className="flex items-center gap-2">
+                {countryData?.qrInitials && (
+                  <span className="text-sm font-bold" style={{ color: countryData.qrInitialsColor || "#000" }} data-testid="text-config-qr-initials-preview">{countryData.qrInitials}</span>
+                )}
+                <p className="text-sm font-medium text-foreground font-mono" data-testid="text-config-qr-initials">{countryData?.qrInitials || "Not set"}</p>
               </div>
             </div>
             <div>
@@ -406,6 +417,25 @@ export default function CountryDashboardPage() {
                 <Input value={editForm.brandColor} onChange={(e) => setEditForm({ ...editForm, brandColor: e.target.value })} placeholder="#3b82f6" className="flex-1 font-mono" data-testid="input-edit-brand-color-hex" />
               </div>
               <p className="text-xs text-muted-foreground">Universal color used for QR codes and partner branding in this market</p>
+            </div>
+            <div className="space-y-2">
+              <Label>QR Initials</Label>
+              <Input value={editForm.qrInitials} onChange={(e) => setEditForm({ ...editForm, qrInitials: e.target.value })} placeholder="e.g. UK, AU, USA, Travel" data-testid="input-edit-qr-initials" />
+              <p className="text-xs text-muted-foreground">Text shown at the centre of QR codes for this country (e.g. UK, AU, USA, Travel)</p>
+            </div>
+            <div className="space-y-2">
+              <Label>QR Initials Color</Label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="color"
+                  value={editForm.qrInitialsColor || "#ffffff"}
+                  onChange={(e) => setEditForm({ ...editForm, qrInitialsColor: e.target.value })}
+                  className="h-9 w-12 rounded-md border cursor-pointer"
+                  data-testid="input-edit-qr-initials-color"
+                />
+                <Input value={editForm.qrInitialsColor} onChange={(e) => setEditForm({ ...editForm, qrInitialsColor: e.target.value })} placeholder="#ffffff" className="flex-1 font-mono" data-testid="input-edit-qr-initials-color-hex" />
+              </div>
+              <p className="text-xs text-muted-foreground">Color of the initials text displayed at the centre of QR codes</p>
             </div>
           </div>
           <DialogFooter>

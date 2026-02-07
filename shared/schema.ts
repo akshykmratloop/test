@@ -275,6 +275,8 @@ export const countries = pgTable("countries", {
   complianceFramework: text("compliance_framework"),
   domain: text("domain"),
   brandColor: text("brand_color"),
+  qrInitials: text("qr_initials"),
+  qrInitialsColor: text("qr_initials_color"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
