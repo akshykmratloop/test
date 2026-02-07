@@ -31,6 +31,7 @@ import OnboardingPage from "@/pages/onboarding";
 import SettingsPage from "@/pages/settings";
 import UserManagementPage from "@/pages/user-management";
 import PartnerApiPage from "@/pages/partner-api";
+import AffiliatesPage from "@/pages/affiliates";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -52,6 +53,7 @@ function Router() {
       <Route path="/country/:code" component={CountryDashboardPage} />
       <Route path="/user-management" component={UserManagementPage} />
       <Route path="/partner-api" component={PartnerApiPage} />
+      <Route path="/affiliates" component={AffiliatesPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route component={NotFound} />
     </Switch>
