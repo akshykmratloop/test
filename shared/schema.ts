@@ -8,6 +8,7 @@ export const kycStatusEnum = pgEnum("kyc_status", ["pending", "submitted", "veri
 export const simStatusEnum = pgEnum("sim_status", ["inactive", "active", "suspended", "deactivated"]);
 export const paymentStatusEnum = pgEnum("payment_status", ["pending", "completed", "failed", "refunded"]);
 export const reminderStatusEnum = pgEnum("reminder_status", ["scheduled", "sent", "failed", "cancelled"]);
+export const planTypeEnum = pgEnum("plan_type", ["base", "topup", "roaming"]);
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -82,6 +83,7 @@ export const plans = pgTable("plans", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   description: text("description"),
+  planType: planTypeEnum("plan_type").notNull().default("base"),
   monthlyPrice: decimal("monthly_price", { precision: 10, scale: 2 }).notNull(),
   dataLimitMb: integer("data_limit_mb").notNull(),
   voiceMinutes: integer("voice_minutes").notNull(),
@@ -92,6 +94,15 @@ export const plans = pgTable("plans", {
   smsRate: decimal("sms_rate", { precision: 8, scale: 4 }).notNull().default("0.01"),
   intlRatePerMin: decimal("intl_rate_per_min", { precision: 8, scale: 4 }).notNull().default("0.15"),
   costPerUser: decimal("cost_per_user", { precision: 10, scale: 2 }).notNull().default("5.00"),
+  validityDays: integer("validity_days").notNull().default(30),
+  autoRenew: boolean("auto_renew").notNull().default(true),
+  setupFee: decimal("setup_fee", { precision: 10, scale: 2 }).notNull().default("0.00"),
+  throttleSpeedMbps: decimal("throttle_speed_mbps", { precision: 6, scale: 2 }),
+  hotspotAllowed: boolean("hotspot_allowed").notNull().default(true),
+  carrierNetwork: text("carrier_network"),
+  roamingZones: text("roaming_zones").array(),
+  fupPolicy: text("fup_policy"),
+  features: text("features").array(),
   countryCode: text("country_code").default("GB"),
   currency: text("currency").default("GBP"),
   isActive: boolean("is_active").notNull().default(true),
