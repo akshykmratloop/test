@@ -30,6 +30,7 @@ import CountriesPage from "@/pages/countries";
 import CountryDashboardPage from "@/pages/country-dashboard";
 import OnboardingPage from "@/pages/onboarding";
 import SettingsPage from "@/pages/settings";
+import CustomerDetailPage from "@/pages/customer-detail";
 import UserManagementPage from "@/pages/user-management";
 import PartnerApiPage from "@/pages/partner-api";
 import AffiliatesPage from "@/pages/affiliates";
@@ -51,6 +52,7 @@ function Router() {
       <Route path="/" component={PartnerAwareDashboard} />
       <Route path="/partner-profile" component={PartnerProfilePage} />
       <Route path="/customers" component={CustomersPage} />
+      <Route path="/customers/:id" component={CustomerDetailPage} />
       <Route path="/onboarding" component={OnboardingPage} />
       <Route path="/kyc" component={KycPage} />
       <Route path="/plans" component={PlansPage} />

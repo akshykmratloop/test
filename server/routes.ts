@@ -554,6 +554,56 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/customers/:id", requireAuth, async (req, res) => {
+    try {
+      const userRole = (req.session as any).userRole;
+      const sessionUserId = (req.session as any).userId;
+      const customerId = req.params.id;
+      const impersonatedPartnerId = (req.session as any).impersonatedPartnerId;
+
+      const customer = await storage.getUser(customerId);
+      if (!customer) return res.status(404).json({ message: "Customer not found" });
+
+      if (userRole === "customer" && sessionUserId !== customerId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      if (userRole === "partner") {
+        const partner = await storage.getPartnerByUserId(sessionUserId);
+        if (!partner || customer.partnerId !== partner.id) {
+          return res.status(403).json({ message: "Access denied" });
+        }
+      }
+      if (impersonatedPartnerId && customer.partnerId !== impersonatedPartnerId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const kyc = await storage.getKycByUserId(customerId);
+      const allSubs = await storage.getSubscriptions();
+      const customerSubs = allSubs.filter((s) => s.userId === customerId);
+      const plans = await storage.getPlans();
+      const planMap = new Map(plans.map((p) => [p.id, p]));
+      const enrichedSubs = customerSubs.map((s) => {
+        const plan = planMap.get(s.planId);
+        return { ...s, planName: plan?.name || "Unknown", monthlyPrice: plan?.monthlyPrice, planType: plan?.planType, dataLimitMb: plan?.dataLimitMb, voiceMinutesAllowed: plan?.voiceMinutes, smsLimit: plan?.smsLimit, validityDays: plan?.validityDays, currency: plan?.currency };
+      });
+
+      const usageRecords = await storage.getUsageRecords({ userId: customerId });
+      const payments = await storage.getPayments({ userId: customerId });
+      const partner = customer.partnerId ? await storage.getPartner(customer.partnerId) : null;
+
+      res.json({
+        customer: { ...customer, password: undefined },
+        kyc: kyc || null,
+        subscriptions: enrichedSubs,
+        usageRecords,
+        payments,
+        partnerName: partner ? partner.companyName : null,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   // KYC
   app.get("/api/kyc", requireAuth, async (req, res) => {
     try {

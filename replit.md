@@ -126,3 +126,11 @@ shared/
 - 2026-02-07: Order Summary respects all dashboard filters (date range, country, partner scoping)
 - 2026-02-07: Settings page admin section for managing order sources (add/edit/delete/toggle) and pipeline stages (add/edit/delete/toggle with color picker)
 - 2026-02-07: Pipeline stages are separate from orderStatus enum to distinguish business sales funnel from system order state
+- 2026-02-07: Added comprehensive Customer Detail page (/customers/:id) with 3-column layout inspired by professional MVNO dashboards
+- 2026-02-07: Customer detail includes 6 tabbed views: Customer Summary, Account Details, Number Details, Account History, Payment Details, Agent Comments
+- 2026-02-07: Customer Summary tab shows customer details, billing info, KYC status, and overview stats
+- 2026-02-07: Number Details tab shows subscription info with SIM details, bundle usage progress bars (data/voice/SMS), services list
+- 2026-02-07: Account History tab shows timeline of events from subscriptions, payments, and usage records
+- 2026-02-07: Payment Details tab shows summary cards (total paid/pending/transactions) and payment history table
+- 2026-02-07: Agent Comments tab with comment input placeholder for support ticket logging
+- 2026-02-07: GET /api/customers/:id endpoint with role-based access control (customer/partner/admin scoping)
