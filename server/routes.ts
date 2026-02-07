@@ -8,7 +8,7 @@ import { Strategy as MicrosoftStrategy } from "passport-microsoft";
 import { storage } from "./storage";
 import { pool } from "./db";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
-import { seedDatabase, seedSimInventory } from "./seed";
+import { seedDatabase, seedSimInventory, seedOrderConfig } from "./seed";
 import { scrypt, randomBytes, timingSafeEqual, createHash } from "crypto";
 import { promisify } from "util";
 
@@ -452,6 +452,47 @@ export async function registerRoutes(
         if (sub.orderStatus === "cancelled") cancelledOrders++;
       }
 
+      const allOrderSources = await storage.getOrderSources();
+      const allPipelineStages = await storage.getOrderPipelineStages();
+
+      const sourceMap = new Map(allOrderSources.map(s => [s.id, s]));
+      const stageMap = new Map(allPipelineStages.map(s => [s.id, s]));
+
+      const bySourceCount: Record<string, number> = {};
+      const byStageCount: Record<string, number> = {};
+      const ordersByDate: Record<string, number> = {};
+
+      for (const source of allOrderSources) {
+        if (source.isActive) bySourceCount[source.id] = 0;
+      }
+      for (const stage of allPipelineStages) {
+        if (stage.isActive) byStageCount[stage.id] = 0;
+      }
+
+      for (const sub of relevantSubs) {
+        if (sub.orderSourceId && bySourceCount[sub.orderSourceId] !== undefined) {
+          bySourceCount[sub.orderSourceId]++;
+        }
+        if (sub.pipelineStageId && byStageCount[sub.pipelineStageId] !== undefined) {
+          byStageCount[sub.pipelineStageId]++;
+        }
+        const dateKey = sub.createdAt ? new Date(sub.createdAt).toISOString().split("T")[0] : "unknown";
+        ordersByDate[dateKey] = (ordersByDate[dateKey] || 0) + 1;
+      }
+
+      const bySource = allOrderSources
+        .filter(s => s.isActive)
+        .map(s => ({ id: s.id, name: s.name, code: s.code, count: bySourceCount[s.id] || 0 }));
+
+      const byPipeline = allPipelineStages
+        .filter(s => s.isActive)
+        .map(s => ({ id: s.id, name: s.name, code: s.code, color: s.color, count: byStageCount[s.id] || 0 }));
+
+      const orderDateSeries = Object.entries(ordersByDate)
+        .filter(([k]) => k !== "unknown")
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, count]) => ({ date, count }));
+
       const orderAnalytics = {
         totalOrders: relevantSubs.length,
         byPlanType: [
@@ -468,6 +509,9 @@ export async function registerRoutes(
           { name: "Failed", count: failedOrders },
           { name: "Cancelled", count: cancelledOrders },
         ],
+        bySource,
+        byPipeline,
+        orderDateSeries,
       };
 
       res.json({
@@ -1014,6 +1058,80 @@ export async function registerRoutes(
     try {
       const country = await storage.updateCountry(String(req.params.id), req.body);
       res.json(country);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Order Sources CRUD
+  app.get("/api/order-sources", requireAuth, async (req, res) => {
+    try {
+      const sources = await storage.getOrderSources();
+      res.json(sources);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/order-sources", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const source = await storage.createOrderSource(req.body);
+      res.json(source);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/order-sources/:id", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const source = await storage.updateOrderSource(String(req.params.id), req.body);
+      res.json(source);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/order-sources/:id", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteOrderSource(String(req.params.id));
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Order Pipeline Stages CRUD
+  app.get("/api/pipeline-stages", requireAuth, async (req, res) => {
+    try {
+      const stages = await storage.getOrderPipelineStages();
+      res.json(stages);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/pipeline-stages", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const stage = await storage.createOrderPipelineStage(req.body);
+      res.json(stage);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/pipeline-stages/:id", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const stage = await storage.updateOrderPipelineStage(String(req.params.id), req.body);
+      res.json(stage);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/pipeline-stages/:id", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteOrderPipelineStage(String(req.params.id));
+      res.json({ success: true });
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }

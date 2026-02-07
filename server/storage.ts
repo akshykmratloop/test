@@ -9,8 +9,11 @@ import {
   type PaymentLink, type InsertPaymentLink,
   type PartnerDocument, type InsertPartnerDocument,
   type AffiliateReferral, type InsertAffiliateReferral,
+  type OrderSource, type InsertOrderSource,
+  type OrderPipelineStage, type InsertOrderPipelineStage,
   users, partners, kycRecords, plans, subscriptions, usageRecords, payments, paymentReminders, countries, simInventory,
-  partnerApiKeys, partnerSubUsers, paymentLinks, partnerDocuments, affiliateReferrals
+  partnerApiKeys, partnerSubUsers, paymentLinks, partnerDocuments, affiliateReferrals,
+  orderSources, orderPipelineStages
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gte, lte, desc, sql, ne, isNull, inArray } from "drizzle-orm";
@@ -97,6 +100,20 @@ export interface IStorage {
   createAffiliateReferral(referral: InsertAffiliateReferral): Promise<AffiliateReferral>;
   updateAffiliateReferral(id: string, data: Partial<AffiliateReferral>): Promise<AffiliateReferral>;
   getPartnerByAffiliateCode(code: string): Promise<Partner | undefined>;
+
+  getOrderSources(): Promise<OrderSource[]>;
+  getOrderSource(id: string): Promise<OrderSource | undefined>;
+  createOrderSource(source: InsertOrderSource): Promise<OrderSource>;
+  updateOrderSource(id: string, data: Partial<OrderSource>): Promise<OrderSource>;
+  deleteOrderSource(id: string): Promise<void>;
+
+  getOrderPipelineStages(): Promise<OrderPipelineStage[]>;
+  getOrderPipelineStage(id: string): Promise<OrderPipelineStage | undefined>;
+  createOrderPipelineStage(stage: InsertOrderPipelineStage): Promise<OrderPipelineStage>;
+  updateOrderPipelineStage(id: string, data: Partial<OrderPipelineStage>): Promise<OrderPipelineStage>;
+  deleteOrderPipelineStage(id: string): Promise<void>;
+
+  updateSubscription(id: string, data: Partial<Subscription>): Promise<Subscription>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -447,6 +464,57 @@ export class DatabaseStorage implements IStorage {
   async getPartnerByAffiliateCode(code: string): Promise<Partner | undefined> {
     const [p] = await db.select().from(partners).where(eq(partners.affiliateCode, code));
     return p || undefined;
+  }
+
+  async getOrderSources(): Promise<OrderSource[]> {
+    return db.select().from(orderSources).orderBy(orderSources.sortOrder);
+  }
+
+  async getOrderSource(id: string): Promise<OrderSource | undefined> {
+    const [s] = await db.select().from(orderSources).where(eq(orderSources.id, id));
+    return s || undefined;
+  }
+
+  async createOrderSource(source: InsertOrderSource): Promise<OrderSource> {
+    const [s] = await db.insert(orderSources).values(source).returning();
+    return s;
+  }
+
+  async updateOrderSource(id: string, data: Partial<OrderSource>): Promise<OrderSource> {
+    const [s] = await db.update(orderSources).set(data).where(eq(orderSources.id, id)).returning();
+    return s;
+  }
+
+  async deleteOrderSource(id: string): Promise<void> {
+    await db.delete(orderSources).where(eq(orderSources.id, id));
+  }
+
+  async getOrderPipelineStages(): Promise<OrderPipelineStage[]> {
+    return db.select().from(orderPipelineStages).orderBy(orderPipelineStages.sortOrder);
+  }
+
+  async getOrderPipelineStage(id: string): Promise<OrderPipelineStage | undefined> {
+    const [s] = await db.select().from(orderPipelineStages).where(eq(orderPipelineStages.id, id));
+    return s || undefined;
+  }
+
+  async createOrderPipelineStage(stage: InsertOrderPipelineStage): Promise<OrderPipelineStage> {
+    const [s] = await db.insert(orderPipelineStages).values(stage).returning();
+    return s;
+  }
+
+  async updateOrderPipelineStage(id: string, data: Partial<OrderPipelineStage>): Promise<OrderPipelineStage> {
+    const [s] = await db.update(orderPipelineStages).set(data).where(eq(orderPipelineStages.id, id)).returning();
+    return s;
+  }
+
+  async deleteOrderPipelineStage(id: string): Promise<void> {
+    await db.delete(orderPipelineStages).where(eq(orderPipelineStages.id, id));
+  }
+
+  async updateSubscription(id: string, data: Partial<Subscription>): Promise<Subscription> {
+    const [s] = await db.update(subscriptions).set(data).where(eq(subscriptions.id, id)).returning();
+    return s;
   }
 }
 

@@ -102,7 +102,7 @@ export async function seedDatabase() {
   ];
   for (const k of kycData) await storage.createKyc(k);
 
-  // Subscriptions
+  // Subscriptions (sources/stages assigned after creation below)
   const subsData = [
     { userId: createdCustomers[0].id, planId: createdPlans[2].id, simNumber: "8944200000001234", simStatus: "active" as const, orderStatus: "completed" as const, portType: "port_in" as const, isActive: true },
     { userId: createdCustomers[1].id, planId: createdPlans[1].id, simNumber: "8944200000005678", simStatus: "active" as const, orderStatus: "completed" as const, portType: "new" as const, isActive: true },
@@ -115,7 +115,8 @@ export async function seedDatabase() {
     { userId: createdCustomers[3].id, planId: createdPlans[0].id, simNumber: null, simStatus: "inactive" as const, orderStatus: "cancelled" as const, portType: "port_out" as const, isActive: false },
     { userId: createdCustomers[4].id, planId: createdPlans[6].id, simNumber: "8944200000008765", simStatus: "active" as const, orderStatus: "processing" as const, portType: "port_in" as const, isActive: true },
   ];
-  for (const s of subsData) await storage.createSubscription(s);
+  const createdSubs = [];
+  for (const s of subsData) createdSubs.push(await storage.createSubscription(s));
 
   // Usage records (past 7 days)
   for (const customer of createdCustomers) {
@@ -174,8 +175,48 @@ export async function seedDatabase() {
   }
 
   await seedSimInventory();
+  await seedOrderConfig();
+
+  // Assign order sources and pipeline stages to subscriptions
+  const allSources = await storage.getOrderSources();
+  const allStages = await storage.getOrderPipelineStages();
+  if (allSources.length >= 4 && allStages.length >= 4 && createdSubs.length > 0) {
+    const sourceAssignments = [0, 3, 1, 2, 0, 1, 2, 3, 0, 2];
+    const stageAssignments = [3, 2, 1, 3, 0, 3, 0, 2, 0, 1];
+    for (let i = 0; i < createdSubs.length; i++) {
+      const sourceIdx = sourceAssignments[i % sourceAssignments.length];
+      const stageIdx = stageAssignments[i % stageAssignments.length];
+      await storage.updateSubscription(createdSubs[i].id, {
+        orderSourceId: allSources[sourceIdx].id,
+        pipelineStageId: allStages[stageIdx].id,
+      });
+    }
+  }
 
   console.log("Database seeded successfully!");
+}
+
+export async function seedOrderConfig() {
+  const existing = await storage.getOrderSources();
+  if (existing.length > 0) return;
+
+  const sources = [
+    { name: "Web", code: "web", description: "Orders placed through the website", isActive: true, sortOrder: 1 },
+    { name: "In-Store", code: "instore", description: "Orders placed at physical retail locations", isActive: true, sortOrder: 2 },
+    { name: "Online", code: "online", description: "Orders from online marketplace or app", isActive: true, sortOrder: 3 },
+    { name: "Affiliate", code: "affiliate", description: "Orders from affiliate/influencer referral links", isActive: true, sortOrder: 4 },
+  ];
+  for (const s of sources) await storage.createOrderSource(s);
+
+  const stages = [
+    { name: "Lead", code: "lead", description: "Initial enquiry or interest", color: "#94a3b8", isActive: true, sortOrder: 1 },
+    { name: "Booked", code: "booked", description: "Order placed and confirmed", color: "#3b82f6", isActive: true, sortOrder: 2 },
+    { name: "Conversion", code: "conversion", description: "Customer activated and using service", color: "#f59e0b", isActive: true, sortOrder: 3 },
+    { name: "Payment", code: "payment", description: "Payment received and reconciled", color: "#22c55e", isActive: true, sortOrder: 4 },
+  ];
+  for (const st of stages) await storage.createOrderPipelineStage(st);
+
+  console.log("Order sources & pipeline stages seeded.");
 }
 
 export async function seedSimInventory() {

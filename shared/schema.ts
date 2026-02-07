@@ -192,6 +192,8 @@ export const subscriptions = pgTable("subscriptions", {
   simStatus: simStatusEnum("sim_status").notNull().default("inactive"),
   orderStatus: orderStatusEnum("order_status").notNull().default("completed"),
   portType: portTypeEnum("port_type").notNull().default("new"),
+  orderSourceId: varchar("order_source_id"),
+  pipelineStageId: varchar("pipeline_stage_id"),
   startDate: timestamp("start_date").notNull().defaultNow(),
   endDate: timestamp("end_date"),
   isActive: boolean("is_active").notNull().default(true),
@@ -285,6 +287,27 @@ export const countries = pgTable("countries", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const orderSources = pgTable("order_sources", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  code: text("code").notNull().unique(),
+  description: text("description"),
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const orderPipelineStages = pgTable("order_pipeline_stages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  code: text("code").notNull().unique(),
+  description: text("description"),
+  color: text("color").notNull().default("#3b82f6"),
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const simInventory = pgTable("sim_inventory", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   countryCode: text("country_code").notNull(),
@@ -333,6 +356,8 @@ export const affiliateReferralsRelations = relations(affiliateReferrals, ({ one 
   referredUser: one(users, { fields: [affiliateReferrals.referredUserId], references: [users.id] }),
 }));
 
+export const insertOrderSourceSchema = createInsertSchema(orderSources).omit({ id: true, createdAt: true });
+export const insertOrderPipelineStageSchema = createInsertSchema(orderPipelineStages).omit({ id: true, createdAt: true });
 export const insertAffiliateReferralSchema = createInsertSchema(affiliateReferrals).omit({ id: true, createdAt: true, convertedAt: true });
 
 export const insertPartnerDocumentSchema = createInsertSchema(partnerDocuments).omit({ id: true, uploadedAt: true });
@@ -395,5 +420,9 @@ export type InsertPaymentLink = z.infer<typeof insertPaymentLinkSchema>;
 export type PaymentLink = typeof paymentLinks.$inferSelect;
 export type InsertPartnerDocument = z.infer<typeof insertPartnerDocumentSchema>;
 export type PartnerDocument = typeof partnerDocuments.$inferSelect;
+export type InsertOrderSource = z.infer<typeof insertOrderSourceSchema>;
+export type OrderSource = typeof orderSources.$inferSelect;
+export type InsertOrderPipelineStage = z.infer<typeof insertOrderPipelineStageSchema>;
+export type OrderPipelineStage = typeof orderPipelineStages.$inferSelect;
 export type InsertAffiliateReferral = z.infer<typeof insertAffiliateReferralSchema>;
 export type AffiliateReferral = typeof affiliateReferrals.$inferSelect;

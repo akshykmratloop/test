@@ -119,3 +119,10 @@ shared/
 - 2026-02-07: Added orderStatus (pending/processing/completed/failed/cancelled) and portType (new/port_in/port_out) fields to subscriptions table
 - 2026-02-07: Dashboard now shows Order Analytics card with: orders by plan type (Base/Top Up/Roaming), by plan mode (Weekly/Monthly/Quarterly/etc.), porting stats (Port-In/Port-Out/New Lines), and order status breakdown
 - 2026-02-07: Order analytics respects dashboard date filters and country/partner scoping
+- 2026-02-07: Added order_sources and order_pipeline_stages tables for admin-definable order sources and sales pipeline stages
+- 2026-02-07: Added orderSourceId and pipelineStageId nullable FK fields to subscriptions table
+- 2026-02-07: Seeded default order sources (Web, In-Store, Online, Affiliate) and pipeline stages (Lead, Booked, Conversion, Payment) with colors
+- 2026-02-07: Dashboard Order Summary section with pie chart (source distribution), bar chart (orders by date), and pipeline funnel visualization
+- 2026-02-07: Order Summary respects all dashboard filters (date range, country, partner scoping)
+- 2026-02-07: Settings page admin section for managing order sources (add/edit/delete/toggle) and pipeline stages (add/edit/delete/toggle with color picker)
+- 2026-02-07: Pipeline stages are separate from orderStatus enum to distinguish business sales funnel from system order state

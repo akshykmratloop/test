@@ -458,6 +458,140 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
+      <Card data-testid="card-order-summary">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 p-5">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Order Summary</h3>
+            <p className="text-xs text-muted-foreground">Source distribution, timeline, and pipeline funnel</p>
+          </div>
+          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10">
+            <BarChart3 className="h-4 w-4 text-primary" />
+          </div>
+        </CardHeader>
+        <CardContent className="p-5 pt-0">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div data-testid="order-by-source">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Orders by Source</h4>
+              {(stats?.orderAnalytics?.bySource || []).length > 0 ? (
+                <>
+                  <div className="h-48">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={(stats?.orderAnalytics?.bySource || []).filter((s: any) => s.count > 0)}
+                          dataKey="count"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={35}
+                          outerRadius={70}
+                          paddingAngle={2}
+                        >
+                          {(stats?.orderAnalytics?.bySource || []).filter((s: any) => s.count > 0).map((_: any, index: number) => (
+                            <Cell key={`source-cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={{
+                            background: "hsl(var(--card))",
+                            border: "1px solid hsl(var(--border))",
+                            borderRadius: "6px",
+                            fontSize: "12px",
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="flex flex-wrap gap-3 justify-center mt-2">
+                    {(stats?.orderAnalytics?.bySource || []).filter((s: any) => s.count > 0).map((item: any, i: number) => (
+                      <div key={item.code} className="flex items-center gap-1.5">
+                        <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
+                        <span className="text-xs text-muted-foreground">{item.name}</span>
+                        <span className="text-xs font-medium text-foreground">({item.count})</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground text-center py-8">No source data available</p>
+              )}
+            </div>
+
+            <div data-testid="order-date-series">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Orders by Date</h4>
+              {(stats?.orderAnalytics?.orderDateSeries || []).length > 0 ? (
+                <div className="h-48">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={stats?.orderAnalytics?.orderDateSeries || []} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                        tickFormatter={(val: string) => {
+                          const d = new Date(val);
+                          return `${d.getDate()}/${d.getMonth() + 1}`;
+                        }}
+                      />
+                      <YAxis tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} allowDecimals={false} />
+                      <Tooltip
+                        contentStyle={{
+                          background: "hsl(var(--card))",
+                          border: "1px solid hsl(var(--border))",
+                          borderRadius: "6px",
+                          fontSize: "12px",
+                        }}
+                        labelFormatter={(val: string) => {
+                          const d = new Date(val);
+                          return format(d, "MMM d, yyyy");
+                        }}
+                      />
+                      <Bar dataKey="count" name="Orders" fill="hsl(217, 91%, 48%)" radius={[3, 3, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground text-center py-8">No order timeline data</p>
+              )}
+            </div>
+
+            <div data-testid="order-pipeline-funnel">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Pipeline Funnel</h4>
+              {(stats?.orderAnalytics?.byPipeline || []).length > 0 ? (
+                <div className="space-y-2">
+                  {(() => {
+                    const pipeline = stats?.orderAnalytics?.byPipeline || [];
+                    const maxCount = Math.max(...pipeline.map((s: any) => s.count), 1);
+                    return pipeline.map((stage: any, index: number) => {
+                      const widthPercent = maxCount > 0 ? Math.max((stage.count / maxCount) * 100, 8) : 8;
+                      return (
+                        <div key={stage.id} className="space-y-1" data-testid={`funnel-stage-${stage.code}`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-foreground">{stage.name}</span>
+                            <span className="text-xs font-semibold text-foreground">{stage.count}</span>
+                          </div>
+                          <div className="w-full bg-muted rounded-sm overflow-hidden" style={{ height: "20px" }}>
+                            <div
+                              className="h-full rounded-sm transition-all duration-500"
+                              style={{
+                                width: `${widthPercent}%`,
+                                backgroundColor: stage.color || CHART_COLORS[index % CHART_COLORS.length],
+                                margin: "0 auto 0 0",
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground text-center py-8">No pipeline data available</p>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {user?.role === "admin" && !isImpersonating && selectedCountry === "all" && (
         <div className="flex items-center gap-3 p-3 border rounded-md bg-muted/30" data-testid="banner-federated">
           <Shield className="h-4 w-4 text-primary shrink-0" />
