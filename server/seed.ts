@@ -54,7 +54,7 @@ export async function seedDatabase() {
   const partner1 = await storage.createPartner({
     userId: partner1User.id, companyName: "TechConnect Ltd", contactEmail: "contact@techconnect.co.uk",
     contactPhone: "+44 20 7946 0958", commissionRate: "12", commissionType: "percentage", tier: "gold",
-    isActive: true, countryCode: "GB",
+    isActive: true, countryCode: "GB", affiliateCode: "TECHCON1",
   });
 
   const partner2User = await storage.createUser({
@@ -64,7 +64,7 @@ export async function seedDatabase() {
   const partner2 = await storage.createPartner({
     userId: partner2User.id, companyName: "MobileHub Australia", contactEmail: "info@mobilehub.com.au",
     contactPhone: "+61 2 8765 4321", commissionRate: "15", commissionType: "percentage", tier: "platinum",
-    isActive: true, countryCode: "AU",
+    isActive: true, countryCode: "AU", affiliateCode: "MOBHUB02",
   });
 
   // Customers
