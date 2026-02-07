@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import {
   ArrowLeft, Users, CreditCard, Activity, TrendingUp, Smartphone,
   Building2, FileCheck, Settings, Globe, BarChart3, CheckCircle2, Power,
-  Shield, Server, MapPin
+  Shield, Server, MapPin, Plane
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -117,7 +117,7 @@ export default function CountryDashboardPage() {
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10" data-testid="icon-country">
-            <Globe className="h-5 w-5 text-primary" />
+            {countryCode === "GL" ? <Plane className="h-5 w-5 text-primary" /> : <Globe className="h-5 w-5 text-primary" />}
           </div>
           <div>
             <h1 className="text-xl font-bold text-foreground" data-testid="text-country-name">{country.name}</h1>
@@ -266,7 +266,7 @@ export default function CountryDashboardPage() {
             <Shield className="h-4 w-4 text-primary" />
             <h3 className="text-sm font-semibold text-foreground">Data Residency & Compliance</h3>
           </div>
-          <p className="text-xs text-muted-foreground">All customer data for {country.name} is stored in-country per telecom regulations</p>
+          <p className="text-xs text-muted-foreground">{countryCode === "GL" ? "Global Travel SIM data is distributed across regional data centers with roaming partner agreements" : `All customer data for ${country.name} is stored in-country per telecom regulations`}</p>
         </CardHeader>
         <CardContent className="p-4 pt-0">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -289,8 +289,8 @@ export default function CountryDashboardPage() {
               <MapPin className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
               <div>
                 <span className="text-xs text-muted-foreground">Data Sovereignty</span>
-                <p className="text-sm font-medium text-foreground">In-Country</p>
-                <p className="text-xs text-muted-foreground">CDR, billing, KYC data stored locally</p>
+                <p className="text-sm font-medium text-foreground">{countryCode === "GL" ? "Multi-Region" : "In-Country"}</p>
+                <p className="text-xs text-muted-foreground">{countryCode === "GL" ? "Usage data routed to nearest regional PoP, billing via primary hub" : "CDR, billing, KYC data stored locally"}</p>
               </div>
             </div>
           </div>

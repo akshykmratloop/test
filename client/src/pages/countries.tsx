@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Globe, Plus, Settings, Users, CreditCard, Smartphone, Building2, ArrowRight, Power, Rocket, Shield, Server } from "lucide-react";
+import { Globe, Plus, Settings, Users, CreditCard, Smartphone, Building2, ArrowRight, Power, Rocket, Shield, Server, Plane } from "lucide-react";
 import { useState } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -268,12 +268,12 @@ function CountryCard({ country, onConfigure, onToggle }: {
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10" data-testid={`icon-country-${country.code}`}>
-              <Globe className="h-5 w-5 text-primary" />
+              {country.code === "GL" ? <Plane className="h-5 w-5 text-primary" /> : <Globe className="h-5 w-5 text-primary" />}
             </div>
             <div>
               <h3 className="text-sm font-semibold text-foreground">{country.name}</h3>
               <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="text-[10px] font-mono">{country.code}</Badge>
+                <Badge variant="secondary" className="text-[10px] font-mono">{country.code === "GL" ? "Global" : country.code}</Badge>
                 <span className="text-xs text-muted-foreground">{country.currency} ({country.currencySymbol})</span>
               </div>
             </div>
@@ -323,7 +323,7 @@ function CountryCard({ country, onConfigure, onToggle }: {
             <span className="text-xs text-muted-foreground" data-testid={`text-datacenter-${country.code}`}>{country.dataCenter}</span>
             <Badge variant="secondary" className="text-[9px] ml-auto">
               <Shield className="h-2.5 w-2.5 mr-1" />
-              In-Country
+              {country.code === "GL" ? "Multi-Region" : "In-Country"}
             </Badge>
           </div>
         )}

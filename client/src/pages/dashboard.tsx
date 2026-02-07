@@ -23,6 +23,9 @@ import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 
 function CountryFlag({ code, className }: { code: string; className?: string }) {
+  if (code === "GL") {
+    return <Globe className={cn("inline-block text-primary", className)} style={{ width: "1.33em", height: "1em" }} />;
+  }
   return (
     <span
       className={cn("fi inline-block rounded-sm", `fi-${code.toLowerCase()}`, className)}

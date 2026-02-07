@@ -22,6 +22,7 @@ export async function seedDatabase() {
     { code: "AU", name: "Australia", currency: "AUD", currencySymbol: "A$", taxRate: "10", taxEngine: "xero", isActive: true, dataRegion: "ap-southeast-2", dataCenter: "Sydney, Australia", complianceFramework: "Privacy Act 1988 / Telecommunications Act" },
     { code: "US", name: "United States", currency: "USD", currencySymbol: "$", taxRate: "0", taxEngine: "ceratax", isActive: true, dataRegion: "us-east-1", dataCenter: "Virginia, USA", complianceFramework: "FCC / CCPA / State Privacy Laws" },
     { code: "IN", name: "India", currency: "INR", currencySymbol: "\u20b9", taxRate: "18", taxEngine: null, isActive: true, dataRegion: "ap-south-1", dataCenter: "Mumbai, India", complianceFramework: "IT Act 2000 / DPDP Act 2023" },
+    { code: "GL", name: "Global Travel SIM", currency: "USD", currencySymbol: "$", taxRate: "0", taxEngine: "ceratax", isActive: true, dataRegion: "multi-region", dataCenter: "Distributed (Global CDN)", complianceFramework: "GSMA / ITU Roaming Standards" },
   ];
   for (const c of countriesData) await storage.createCountry(c);
 
@@ -30,6 +31,9 @@ export async function seedDatabase() {
     { name: "Starter", description: "Perfect for light users", monthlyPrice: "9.99", dataLimitMb: 2048, voiceMinutes: 100, smsLimit: 100, intlMinutes: 10, dataRatePerMb: "0.01", voiceRatePerMin: "0.03", smsRate: "0.02", intlRatePerMin: "0.20", costPerUser: "4.00", countryCode: "GB", currency: "GBP", isActive: true },
     { name: "Essential", description: "Great value for everyday use", monthlyPrice: "19.99", dataLimitMb: 10240, voiceMinutes: 500, smsLimit: 500, intlMinutes: 50, dataRatePerMb: "0.008", voiceRatePerMin: "0.02", smsRate: "0.015", intlRatePerMin: "0.15", costPerUser: "8.00", countryCode: "GB", currency: "GBP", isActive: true },
     { name: "Premium", description: "Unlimited power for heavy users", monthlyPrice: "34.99", dataLimitMb: 51200, voiceMinutes: 2000, smsLimit: 2000, intlMinutes: 200, dataRatePerMb: "0.005", voiceRatePerMin: "0.015", smsRate: "0.01", intlRatePerMin: "0.10", costPerUser: "15.00", countryCode: "GB", currency: "GBP", isActive: true },
+    { name: "Travel Lite", description: "7-day travel data pass for light travelers", monthlyPrice: "14.99", dataLimitMb: 3072, voiceMinutes: 60, smsLimit: 50, intlMinutes: 30, dataRatePerMb: "0.015", voiceRatePerMin: "0.05", smsRate: "0.03", intlRatePerMin: "0.08", costPerUser: "6.00", countryCode: "GL", currency: "USD", isActive: true },
+    { name: "Travel Plus", description: "30-day roaming bundle covering 120+ countries", monthlyPrice: "39.99", dataLimitMb: 10240, voiceMinutes: 300, smsLimit: 200, intlMinutes: 150, dataRatePerMb: "0.01", voiceRatePerMin: "0.04", smsRate: "0.02", intlRatePerMin: "0.06", costPerUser: "18.00", countryCode: "GL", currency: "USD", isActive: true },
+    { name: "Travel Unlimited", description: "Premium global roaming with unlimited data in 180+ countries", monthlyPrice: "69.99", dataLimitMb: 102400, voiceMinutes: 1000, smsLimit: 500, intlMinutes: 500, dataRatePerMb: "0.005", voiceRatePerMin: "0.03", smsRate: "0.015", intlRatePerMin: "0.04", costPerUser: "30.00", countryCode: "GL", currency: "USD", isActive: true },
   ];
   const createdPlans = [];
   for (const p of plansData) createdPlans.push(await storage.createPlan(p));
