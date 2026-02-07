@@ -65,3 +65,6 @@ shared/
 - 2026-02-07: Initial full implementation of all features
 - 2026-02-07: Added Country Launcher hub with card-based UI and country-scoped dashboards
 - 2026-02-07: Added Google/Microsoft OAuth social login buttons
+- 2026-02-07: Added country flag icons (flag-icons CSS) to dashboard country filter dropdown
+- 2026-02-07: Added date filter to dashboard with Lifetime/This Month presets and custom date range picker
+- 2026-02-07: Backend /api/dashboard/stats now supports startDate and endDate query params for date filtering

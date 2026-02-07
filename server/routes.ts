@@ -265,6 +265,11 @@ export async function registerRoutes(
   app.get("/api/dashboard/stats", requireAuth, async (req, res) => {
     try {
       const countryFilter = req.query.country ? String(req.query.country).toUpperCase() : undefined;
+      const startDateStr = req.query.startDate ? String(req.query.startDate) : undefined;
+      const endDateStr = req.query.endDate ? String(req.query.endDate) : undefined;
+
+      const startDate = startDateStr ? new Date(startDateStr + "T00:00:00Z") : undefined;
+      const endDate = endDateStr ? new Date(endDateStr + "T23:59:59Z") : undefined;
 
       let currencySymbol = "\u00a3";
       if (countryFilter) {
@@ -275,11 +280,29 @@ export async function registerRoutes(
       }
 
       const customers = await storage.getCustomers(countryFilter);
-      const allPayments = countryFilter ? await storage.getPaymentsByCountry(countryFilter) : await storage.getPayments();
+      const rawPayments = countryFilter ? await storage.getPaymentsByCountry(countryFilter) : await storage.getPayments();
       const allPlans = await storage.getPlans(countryFilter);
-      const allUsage = countryFilter ? await storage.getUsageRecordsByCountry(countryFilter) : await storage.getUsageRecords();
+      const rawUsage = countryFilter ? await storage.getUsageRecordsByCountry(countryFilter) : await storage.getUsageRecords();
       const allPartners = await storage.getPartners(countryFilter);
       const allKyc = await storage.getKycRecords(countryFilter);
+
+      const allPayments = rawPayments.filter((p) => {
+        if (!startDate && !endDate) return true;
+        const pd = p.paymentDate ? new Date(p.paymentDate) : null;
+        if (!pd) return true;
+        if (startDate && pd < startDate) return false;
+        if (endDate && pd > endDate) return false;
+        return true;
+      });
+
+      const allUsage = rawUsage.filter((u) => {
+        if (!startDate && !endDate) return true;
+        const ud = u.recordDate ? new Date(u.recordDate) : null;
+        if (!ud) return true;
+        if (startDate && ud < startDate) return false;
+        if (endDate && ud > endDate) return false;
+        return true;
+      });
 
       const activeCustomers = customers.filter((c) => c.isActive).length;
       const completedPayments = allPayments.filter((p) => p.status === "completed");
@@ -335,6 +358,7 @@ export async function registerRoutes(
         totalUsageCost, activeSims, pendingKyc, profitMargin, arpu,
         unpaidInvoices, unpaidAmount, reconciledPayments, totalPayments: allPayments.length,
         reconciliationRate, currencySymbol, selectedCountry: countryFilter || "all",
+        dateFilter: { startDate: startDateStr || null, endDate: endDateStr || null },
         revenueChart, dailyUsage, usageBreakdown, paymentStatus, recentActivity,
       });
     } catch (err: any) {

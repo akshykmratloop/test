@@ -2,18 +2,33 @@ import { useAuth } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import {
   Users, CreditCard, Activity, TrendingUp, TrendingDown,
-  AlertTriangle, CheckCircle2, Clock, Smartphone, BarChart3, Globe
+  AlertTriangle, CheckCircle2, Clock, Smartphone, BarChart3, Globe, CalendarIcon
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, LineChart, Line, Area, AreaChart
 } from "recharts";
 import { useState } from "react";
+import { format } from "date-fns";
 import type { Country } from "@shared/schema";
+import type { DateRange } from "react-day-picker";
+import { cn } from "@/lib/utils";
+
+function CountryFlag({ code, className }: { code: string; className?: string }) {
+  return (
+    <span
+      className={cn("fi inline-block rounded-sm", `fi-${code.toLowerCase()}`, className)}
+      aria-label={`${code} flag`}
+    />
+  );
+}
 
 const CHART_COLORS = [
   "hsl(217, 91%, 48%)",
@@ -53,21 +68,57 @@ function StatCard({ title, value, subtitle, icon: Icon, trend, trendValue }: {
   );
 }
 
+type DatePreset = "lifetime" | "month" | "custom";
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const [selectedCountry, setSelectedCountry] = useState("all");
+  const [datePreset, setDatePreset] = useState<DatePreset>("lifetime");
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const { data: countries } = useQuery<Country[]>({
     queryKey: ["/api/countries"],
   });
 
-  const statsUrl = selectedCountry === "all"
-    ? "/api/dashboard/stats"
-    : `/api/dashboard/stats?country=${selectedCountry}`;
+  const buildStatsUrl = () => {
+    const params = new URLSearchParams();
+    if (selectedCountry !== "all") params.set("country", selectedCountry);
+    if (datePreset === "month") {
+      const now = new Date();
+      params.set("startDate", format(new Date(now.getFullYear(), now.getMonth(), 1), "yyyy-MM-dd"));
+      params.set("endDate", format(now, "yyyy-MM-dd"));
+    } else if (datePreset === "custom" && dateRange?.from) {
+      params.set("startDate", format(dateRange.from, "yyyy-MM-dd"));
+      if (dateRange.to) params.set("endDate", format(dateRange.to, "yyyy-MM-dd"));
+    }
+    const qs = params.toString();
+    return qs ? `/api/dashboard/stats?${qs}` : "/api/dashboard/stats";
+  };
+
+  const statsUrl = buildStatsUrl();
 
   const { data: stats, isLoading } = useQuery<any>({
     queryKey: [statsUrl],
   });
+
+  const handleDatePreset = (preset: DatePreset) => {
+    setDatePreset(preset);
+    if (preset !== "custom") {
+      setDateRange(undefined);
+      setCalendarOpen(false);
+    }
+  };
+
+  const dateLabel = datePreset === "lifetime"
+    ? "Lifetime"
+    : datePreset === "month"
+      ? "This Month"
+      : dateRange?.from
+        ? dateRange.to
+          ? `${format(dateRange.from, "dd MMM")} - ${format(dateRange.to, "dd MMM yyyy")}`
+          : format(dateRange.from, "dd MMM yyyy")
+        : "Pick dates";
 
   if (isLoading) {
     return (
@@ -105,26 +156,83 @@ export default function DashboardPage() {
             Welcome back, {user?.firstName}. {selectedCountry === "all" ? "Here's your global overview." : `Viewing ${selectedCountryName} data.`}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {user?.role === "admin" && (
-            <div className="flex items-center gap-2">
-              <Globe className="h-4 w-4 text-muted-foreground" />
-              <Select value={selectedCountry} onValueChange={setSelectedCountry}>
-                <SelectTrigger className="w-44" data-testid="select-country-filter">
+            <Select value={selectedCountry} onValueChange={setSelectedCountry}>
+              <SelectTrigger className="w-48" data-testid="select-country-filter">
+                <div className="flex items-center gap-2">
+                  {selectedCountry === "all" ? (
+                    <Globe className="h-4 w-4 text-muted-foreground shrink-0" />
+                  ) : (
+                    <CountryFlag code={selectedCountry} className="text-sm shrink-0" />
+                  )}
                   <SelectValue placeholder="All Countries" />
-                </SelectTrigger>
+                </div>
+              </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all" data-testid="option-country-all">All Countries</SelectItem>
+                <SelectItem value="all" data-testid="option-country-all">
+                  <div className="flex items-center gap-2">
+                    <Globe className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span>All Countries</span>
+                  </div>
+                </SelectItem>
                 {(countries || []).map((c) => (
                   <SelectItem key={c.code} value={c.code} data-testid={`option-country-${c.code}`}>
-                    {c.name} ({c.code})
+                    <div className="flex items-center gap-2">
+                      <CountryFlag code={c.code} className="text-sm" />
+                      <span>{c.name}</span>
+                    </div>
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+          )}
+          {user?.role === "admin" && (
+            <div className="flex items-center gap-1">
+              <Button
+                variant={datePreset === "lifetime" ? "default" : "outline"}
+                onClick={() => handleDatePreset("lifetime")}
+                data-testid="button-date-lifetime"
+              >
+                Lifetime
+              </Button>
+              <Button
+                variant={datePreset === "month" ? "default" : "outline"}
+                onClick={() => handleDatePreset("month")}
+                data-testid="button-date-month"
+              >
+                This Month
+              </Button>
+              <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant={datePreset === "custom" ? "default" : "outline"}
+                    onClick={() => { if (datePreset !== "custom") handleDatePreset("custom"); }}
+                    data-testid="button-date-custom"
+                  >
+                    <CalendarIcon className="h-3.5 w-3.5 mr-1.5" />
+                    {datePreset === "custom" ? dateLabel : "Custom"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="end">
+                  <Calendar
+                    mode="range"
+                    selected={dateRange}
+                    onSelect={(range) => {
+                      setDateRange(range);
+                      setDatePreset("custom");
+                      if (range?.from && range?.to) {
+                        setCalendarOpen(false);
+                      }
+                    }}
+                    numberOfMonths={2}
+                    disabled={{ after: new Date() }}
+                    data-testid="calendar-date-picker"
+                  />
+                </PopoverContent>
+              </Popover>
             </div>
           )}
-          <Badge variant="outline">{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</Badge>
         </div>
       </div>
 
