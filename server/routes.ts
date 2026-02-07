@@ -264,12 +264,22 @@ export async function registerRoutes(
   // Dashboard stats
   app.get("/api/dashboard/stats", requireAuth, async (req, res) => {
     try {
-      const customers = await storage.getCustomers();
-      const allPayments = await storage.getPayments();
-      const allPlans = await storage.getPlans();
-      const allUsage = await storage.getUsageRecords();
-      const allPartners = await storage.getPartners();
-      const allKyc = await storage.getKycRecords();
+      const countryFilter = req.query.country ? String(req.query.country).toUpperCase() : undefined;
+
+      let currencySymbol = "\u00a3";
+      if (countryFilter) {
+        const country = await storage.getCountryByCode(countryFilter);
+        if (country) {
+          currencySymbol = country.currencySymbol;
+        }
+      }
+
+      const customers = await storage.getCustomers(countryFilter);
+      const allPayments = countryFilter ? await storage.getPaymentsByCountry(countryFilter) : await storage.getPayments();
+      const allPlans = await storage.getPlans(countryFilter);
+      const allUsage = countryFilter ? await storage.getUsageRecordsByCountry(countryFilter) : await storage.getUsageRecords();
+      const allPartners = await storage.getPartners(countryFilter);
+      const allKyc = await storage.getKycRecords(countryFilter);
 
       const activeCustomers = customers.filter((c) => c.isActive).length;
       const completedPayments = allPayments.filter((p) => p.status === "completed");
@@ -324,7 +334,7 @@ export async function registerRoutes(
         totalCustomers: customers.length, activeCustomers, monthlyRevenue,
         totalUsageCost, activeSims, pendingKyc, profitMargin, arpu,
         unpaidInvoices, unpaidAmount, reconciledPayments, totalPayments: allPayments.length,
-        reconciliationRate, currencySymbol: "\u00a3",
+        reconciliationRate, currencySymbol, selectedCountry: countryFilter || "all",
         revenueChart, dailyUsage, usageBreakdown, paymentStatus, recentActivity,
       });
     } catch (err: any) {

@@ -3,14 +3,17 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Users, CreditCard, Activity, TrendingUp, TrendingDown,
-  AlertTriangle, CheckCircle2, Clock, Smartphone, BarChart3
+  AlertTriangle, CheckCircle2, Clock, Smartphone, BarChart3, Globe
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, LineChart, Line, Area, AreaChart
 } from "recharts";
+import { useState } from "react";
+import type { Country } from "@shared/schema";
 
 const CHART_COLORS = [
   "hsl(217, 91%, 48%)",
@@ -52,8 +55,18 @@ function StatCard({ title, value, subtitle, icon: Icon, trend, trendValue }: {
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const [selectedCountry, setSelectedCountry] = useState("all");
+
+  const { data: countries } = useQuery<Country[]>({
+    queryKey: ["/api/countries"],
+  });
+
+  const statsUrl = selectedCountry === "all"
+    ? "/api/dashboard/stats"
+    : `/api/dashboard/stats?country=${selectedCountry}`;
+
   const { data: stats, isLoading } = useQuery<any>({
-    queryKey: ["/api/dashboard/stats"],
+    queryKey: [statsUrl],
   });
 
   if (isLoading) {
@@ -77,6 +90,9 @@ export default function DashboardPage() {
   const usageBreakdown = stats?.usageBreakdown || [];
   const paymentStatusData = stats?.paymentStatus || [];
   const dailyUsage = stats?.dailyUsage || [];
+  const selectedCountryName = selectedCountry === "all"
+    ? "All Countries"
+    : countries?.find((c) => c.code === selectedCountry)?.name || selectedCountry;
 
   return (
     <div className="p-6 space-y-6">
@@ -86,10 +102,30 @@ export default function DashboardPage() {
             {user?.role === "admin" ? "Admin Dashboard" : user?.role === "partner" ? "Partner Dashboard" : "My Dashboard"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Welcome back, {user?.firstName}. Here's your overview.
+            Welcome back, {user?.firstName}. {selectedCountry === "all" ? "Here's your global overview." : `Viewing ${selectedCountryName} data.`}
           </p>
         </div>
-        <Badge variant="outline">{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</Badge>
+        <div className="flex items-center gap-3">
+          {user?.role === "admin" && (
+            <div className="flex items-center gap-2">
+              <Globe className="h-4 w-4 text-muted-foreground" />
+              <Select value={selectedCountry} onValueChange={setSelectedCountry}>
+                <SelectTrigger className="w-44" data-testid="select-country-filter">
+                  <SelectValue placeholder="All Countries" />
+                </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" data-testid="option-country-all">All Countries</SelectItem>
+                {(countries || []).map((c) => (
+                  <SelectItem key={c.code} value={c.code} data-testid={`option-country-${c.code}`}>
+                    {c.name} ({c.code})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            </div>
+          )}
+          <Badge variant="outline">{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</Badge>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
