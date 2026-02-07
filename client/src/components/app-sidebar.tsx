@@ -27,7 +27,7 @@ const adminMenuItems = [
   { title: "Reconciliation", url: "/reconciliation", icon: AlertTriangle },
   { title: "Reminders", url: "/reminders", icon: Bell },
   { title: "Reports", url: "/reports", icon: BarChart3 },
-  { title: "Countries", url: "/countries", icon: Globe },
+  { title: "Country Launcher", url: "/countries", icon: Globe },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 
@@ -80,7 +80,7 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {menuItems.map((item) => {
-                const isActive = location === item.url || (item.url !== "/" && location.startsWith(item.url));
+                const isActive = location === item.url || (item.url !== "/" && location.startsWith(item.url)) || (item.url === "/countries" && location.startsWith("/country/"));
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton

@@ -7,28 +7,28 @@ import {
   users, partners, kycRecords, plans, subscriptions, usageRecords, payments, paymentReminders, countries
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, gte, lte, desc, sql, ne, isNull } from "drizzle-orm";
+import { eq, and, gte, lte, desc, sql, ne, isNull, inArray } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
-  getCustomers(): Promise<User[]>;
+  getCustomers(countryCode?: string): Promise<User[]>;
   getCustomersByPartner(partnerId: string): Promise<User[]>;
 
   getPartner(id: string): Promise<Partner | undefined>;
   getPartnerByUserId(userId: string): Promise<Partner | undefined>;
-  getPartners(): Promise<Partner[]>;
+  getPartners(countryCode?: string): Promise<Partner[]>;
   createPartner(partner: InsertPartner): Promise<Partner>;
   updatePartner(id: string, data: Partial<Partner>): Promise<Partner>;
 
   getKycByUserId(userId: string): Promise<KycRecord | undefined>;
-  getKycRecords(): Promise<KycRecord[]>;
+  getKycRecords(countryCode?: string): Promise<KycRecord[]>;
   createKyc(kyc: InsertKyc): Promise<KycRecord>;
   updateKyc(id: string, data: Partial<KycRecord>): Promise<KycRecord>;
 
-  getPlans(): Promise<Plan[]>;
+  getPlans(countryCode?: string): Promise<Plan[]>;
   getPlan(id: string): Promise<Plan | undefined>;
   createPlan(plan: InsertPlan): Promise<Plan>;
 
@@ -37,9 +37,11 @@ export interface IStorage {
   createSubscription(sub: InsertSubscription): Promise<Subscription>;
 
   getUsageRecords(filters?: { userId?: string; from?: Date; to?: Date }): Promise<UsageRecord[]>;
+  getUsageRecordsByCountry(countryCode: string): Promise<UsageRecord[]>;
   createUsageRecord(usage: InsertUsage): Promise<UsageRecord>;
 
   getPayments(filters?: { userId?: string; reconciled?: boolean }): Promise<Payment[]>;
+  getPaymentsByCountry(countryCode: string): Promise<Payment[]>;
   getPayment(id: string): Promise<Payment | undefined>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   updatePayment(id: string, data: Partial<Payment>): Promise<Payment>;
@@ -49,7 +51,9 @@ export interface IStorage {
   updateReminder(id: string, data: Partial<PaymentReminder>): Promise<PaymentReminder>;
 
   getCountries(): Promise<Country[]>;
+  getCountryByCode(code: string): Promise<Country | undefined>;
   createCountry(country: InsertCountry): Promise<Country>;
+  updateCountry(id: string, data: Partial<Country>): Promise<Country>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -73,8 +77,10 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async getCustomers(): Promise<User[]> {
-    return db.select().from(users).where(eq(users.role, "customer")).orderBy(desc(users.createdAt));
+  async getCustomers(countryCode?: string): Promise<User[]> {
+    const conditions = [eq(users.role, "customer")];
+    if (countryCode) conditions.push(eq(users.countryCode, countryCode));
+    return db.select().from(users).where(and(...conditions)).orderBy(desc(users.createdAt));
   }
 
   async getCustomersByPartner(partnerId: string): Promise<User[]> {
@@ -91,7 +97,10 @@ export class DatabaseStorage implements IStorage {
     return partner || undefined;
   }
 
-  async getPartners(): Promise<Partner[]> {
+  async getPartners(countryCode?: string): Promise<Partner[]> {
+    if (countryCode) {
+      return db.select().from(partners).where(eq(partners.countryCode, countryCode)).orderBy(desc(partners.createdAt));
+    }
     return db.select().from(partners).orderBy(desc(partners.createdAt));
   }
 
@@ -110,7 +119,13 @@ export class DatabaseStorage implements IStorage {
     return kyc || undefined;
   }
 
-  async getKycRecords(): Promise<KycRecord[]> {
+  async getKycRecords(countryCode?: string): Promise<KycRecord[]> {
+    if (countryCode) {
+      const countryUsers = await db.select({ id: users.id }).from(users).where(eq(users.countryCode, countryCode));
+      const userIds = countryUsers.map(u => u.id);
+      if (userIds.length === 0) return [];
+      return db.select().from(kycRecords).where(inArray(kycRecords.userId, userIds)).orderBy(desc(kycRecords.createdAt));
+    }
     return db.select().from(kycRecords).orderBy(desc(kycRecords.createdAt));
   }
 
@@ -124,8 +139,10 @@ export class DatabaseStorage implements IStorage {
     return k;
   }
 
-  async getPlans(): Promise<Plan[]> {
-    return db.select().from(plans).where(eq(plans.isActive, true)).orderBy(plans.monthlyPrice);
+  async getPlans(countryCode?: string): Promise<Plan[]> {
+    const conditions = [eq(plans.isActive, true)];
+    if (countryCode) conditions.push(eq(plans.countryCode, countryCode));
+    return db.select().from(plans).where(and(...conditions)).orderBy(plans.monthlyPrice);
   }
 
   async getPlan(id: string): Promise<Plan | undefined> {
@@ -154,7 +171,6 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUsageRecords(filters?: { userId?: string; from?: Date; to?: Date }): Promise<UsageRecord[]> {
-    let query = db.select().from(usageRecords);
     const conditions = [];
     if (filters?.userId) conditions.push(eq(usageRecords.userId, filters.userId));
     if (filters?.from) conditions.push(gte(usageRecords.date, filters.from));
@@ -163,6 +179,13 @@ export class DatabaseStorage implements IStorage {
       return db.select().from(usageRecords).where(and(...conditions)).orderBy(desc(usageRecords.date));
     }
     return db.select().from(usageRecords).orderBy(desc(usageRecords.date));
+  }
+
+  async getUsageRecordsByCountry(countryCode: string): Promise<UsageRecord[]> {
+    const countryUsers = await db.select({ id: users.id }).from(users).where(eq(users.countryCode, countryCode));
+    const userIds = countryUsers.map(u => u.id);
+    if (userIds.length === 0) return [];
+    return db.select().from(usageRecords).where(inArray(usageRecords.userId, userIds)).orderBy(desc(usageRecords.date));
   }
 
   async createUsageRecord(usage: InsertUsage): Promise<UsageRecord> {
@@ -178,6 +201,13 @@ export class DatabaseStorage implements IStorage {
       return db.select().from(payments).where(and(...conditions)).orderBy(desc(payments.createdAt));
     }
     return db.select().from(payments).orderBy(desc(payments.createdAt));
+  }
+
+  async getPaymentsByCountry(countryCode: string): Promise<Payment[]> {
+    const countryUsers = await db.select({ id: users.id }).from(users).where(eq(users.countryCode, countryCode));
+    const userIds = countryUsers.map(u => u.id);
+    if (userIds.length === 0) return [];
+    return db.select().from(payments).where(inArray(payments.userId, userIds)).orderBy(desc(payments.createdAt));
   }
 
   async getPayment(id: string): Promise<Payment | undefined> {
@@ -213,8 +243,18 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(countries).orderBy(countries.name);
   }
 
+  async getCountryByCode(code: string): Promise<Country | undefined> {
+    const [c] = await db.select().from(countries).where(eq(countries.code, code));
+    return c || undefined;
+  }
+
   async createCountry(country: InsertCountry): Promise<Country> {
     const [c] = await db.insert(countries).values(country).returning();
+    return c;
+  }
+
+  async updateCountry(id: string, data: Partial<Country>): Promise<Country> {
+    const [c] = await db.update(countries).set(data).where(eq(countries.id, id)).returning();
     return c;
   }
 }

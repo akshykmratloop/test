@@ -23,6 +23,7 @@ import ReconciliationPage from "@/pages/reconciliation";
 import RemindersPage from "@/pages/reminders";
 import ReportsPage from "@/pages/reports";
 import CountriesPage from "@/pages/countries";
+import CountryDashboardPage from "@/pages/country-dashboard";
 import OnboardingPage from "@/pages/onboarding";
 import SettingsPage from "@/pages/settings";
 import NotFound from "@/pages/not-found";
@@ -43,6 +44,7 @@ function Router() {
       <Route path="/reminders" component={RemindersPage} />
       <Route path="/reports" component={ReportsPage} />
       <Route path="/countries" component={CountriesPage} />
+      <Route path="/country/:code" component={CountryDashboardPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route component={NotFound} />
     </Switch>

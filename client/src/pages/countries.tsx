@@ -5,24 +5,40 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Globe, Plus, Settings } from "lucide-react";
+import { Globe, Plus, Settings, Users, CreditCard, Smartphone, Building2, ArrowRight, Power, Rocket } from "lucide-react";
 import { useState } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
+
+interface CountrySummary {
+  id: string;
+  code: string;
+  name: string;
+  currency: string;
+  currencySymbol: string;
+  taxEngine: string | null;
+  taxRate: string;
+  isActive: boolean;
+  customerCount: number;
+  partnerCount: number;
+  planCount: number;
+  revenue: number;
+}
 
 export default function CountriesPage() {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState({
-    code: "", name: "", currency: "GBP", currencySymbol: "\u00a3",
+    code: "", name: "", currency: "GBP", currencySymbol: "£",
     taxEngine: "", taxRate: "0",
   });
 
-  const { data: countries, isLoading } = useQuery<any[]>({
-    queryKey: ["/api/countries"],
+  const { data: countries, isLoading } = useQuery<CountrySummary[]>({
+    queryKey: ["/api/countries/summary"],
   });
 
   const createMutation = useMutation({
@@ -30,83 +46,97 @@ export default function CountriesPage() {
       await apiRequest("POST", "/api/countries", data);
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/countries/summary"] });
       queryClient.invalidateQueries({ queryKey: ["/api/countries"] });
       setDialogOpen(false);
-      setForm({ code: "", name: "", currency: "GBP", currencySymbol: "\u00a3", taxEngine: "", taxRate: "0" });
-      toast({ title: "Country added" });
+      setForm({ code: "", name: "", currency: "GBP", currencySymbol: "£", taxEngine: "", taxRate: "0" });
+      toast({ title: "Country added successfully" });
     },
   });
+
+  const toggleMutation = useMutation({
+    mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) => {
+      await apiRequest("PATCH", `/api/countries/${id}`, { isActive });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/countries/summary"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/countries"] });
+      toast({ title: "Country status updated" });
+    },
+  });
+
+  const launched = (countries || []).filter((c) => c.isActive);
+  const notLaunched = (countries || []).filter((c) => !c.isActive);
 
   return (
     <div className="p-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-foreground" data-testid="text-countries-title">Country Configuration</h1>
-          <p className="text-sm text-muted-foreground">Configure countries, currencies, and tax settings</p>
+          <h1 className="text-xl font-bold text-foreground" data-testid="text-countries-title">Country Launcher</h1>
+          <p className="text-sm text-muted-foreground">Launch and manage your MVNO platform across countries</p>
         </div>
         <Button onClick={() => setDialogOpen(true)} data-testid="button-add-country">
           <Plus className="h-4 w-4 mr-2" /> Add Country
         </Button>
       </div>
 
-      <Card>
-        <CardContent className="p-4">
-          {isLoading ? (
-            <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
-          ) : (countries || []).length === 0 ? (
-            <div className="text-center py-12">
-              <Globe className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-              <p className="text-muted-foreground">No countries configured</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Code</TableHead>
-                    <TableHead>Country</TableHead>
-                    <TableHead>Currency</TableHead>
-                    <TableHead>Symbol</TableHead>
-                    <TableHead>Tax Rate</TableHead>
-                    <TableHead>Tax Engine</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(countries || []).map((country: any) => (
-                    <TableRow key={country.id} data-testid={`row-country-${country.id}`}>
-                      <TableCell><Badge variant="secondary" className="text-[10px] font-mono">{country.code}</Badge></TableCell>
-                      <TableCell className="text-sm font-medium">{country.name}</TableCell>
-                      <TableCell className="text-sm">{country.currency}</TableCell>
-                      <TableCell className="text-sm">{country.currencySymbol}</TableCell>
-                      <TableCell className="text-sm">{country.taxRate}%</TableCell>
-                      <TableCell>
-                        {country.taxEngine ? (
-                          <Badge variant="outline" className="text-[10px]">
-                            <Settings className="h-3 w-3 mr-1" /> {country.taxEngine}
-                          </Badge>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">None</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={country.isActive ? "default" : "destructive"} className="text-[10px]">
-                          {country.isActive ? "Active" : "Inactive"}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-64 w-full" />)}
+        </div>
+      ) : (countries || []).length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-16">
+            <Globe className="h-12 w-12 text-muted-foreground mb-4" />
+            <h3 className="text-lg font-semibold text-foreground mb-2">No Countries Configured</h3>
+            <p className="text-sm text-muted-foreground mb-4 text-center max-w-md">
+              Add your first country to start deploying the MVNO platform. Each country gets its own dashboard, plans, and configuration.
+            </p>
+            <Button onClick={() => setDialogOpen(true)} data-testid="button-add-first-country">
+              <Rocket className="h-4 w-4 mr-2" /> Launch First Country
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          {launched.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-sm font-semibold text-foreground uppercase tracking-wide" data-testid="text-active-section">Active Markets</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {launched.map((country) => (
+                  <CountryCard
+                    key={country.id}
+                    country={country}
+                    onConfigure={() => setLocation(`/country/${country.code}`)}
+                    onToggle={() => toggleMutation.mutate({ id: country.id, isActive: false })}
+                  />
+                ))}
+              </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+
+          {notLaunched.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide" data-testid="text-inactive-section">Ready to Launch</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {notLaunched.map((country) => (
+                  <CountryCard
+                    key={country.id}
+                    country={country}
+                    onConfigure={() => setLocation(`/country/${country.code}`)}
+                    onToggle={() => toggleMutation.mutate({ id: country.id, isActive: true })}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
 
       <Card>
         <CardHeader className="p-5 pb-2">
           <h3 className="text-sm font-semibold text-foreground">Tax Engine Integrations</h3>
-          <p className="text-xs text-muted-foreground">Available tax calculation providers</p>
+          <p className="text-xs text-muted-foreground">Available tax calculation providers per country</p>
         </CardHeader>
         <CardContent className="p-5 pt-0">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
@@ -116,7 +146,7 @@ export default function CountriesPage() {
               </div>
               <div className="flex-1">
                 <p className="text-sm font-medium text-foreground">CeraTax</p>
-                <p className="text-xs text-muted-foreground">Automated tax compliance across jurisdictions</p>
+                <p className="text-xs text-muted-foreground">Automated global tax compliance</p>
               </div>
               <Badge variant="outline">Ready</Badge>
             </div>
@@ -126,7 +156,7 @@ export default function CountriesPage() {
               </div>
               <div className="flex-1">
                 <p className="text-sm font-medium text-foreground">Xero</p>
-                <p className="text-xs text-muted-foreground">UK & Australia accounting integration</p>
+                <p className="text-xs text-muted-foreground">UK & Australia accounting</p>
               </div>
               <Badge variant="outline">Ready</Badge>
             </div>
@@ -136,7 +166,7 @@ export default function CountriesPage() {
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Add Country</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Add New Country</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
@@ -155,7 +185,7 @@ export default function CountriesPage() {
               </div>
               <div className="space-y-2">
                 <Label>Currency Symbol</Label>
-                <Input value={form.currencySymbol} onChange={(e) => setForm({ ...form, currencySymbol: e.target.value })} placeholder="\u00a3" data-testid="input-country-symbol" />
+                <Input value={form.currencySymbol} onChange={(e) => setForm({ ...form, currencySymbol: e.target.value })} placeholder="£" data-testid="input-country-symbol" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -185,5 +215,91 @@ export default function CountriesPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function CountryCard({ country, onConfigure, onToggle }: {
+  country: CountrySummary;
+  onConfigure: () => void;
+  onToggle: () => void;
+}) {
+  return (
+    <Card className="hover-elevate" data-testid={`card-country-${country.code}`}>
+      <CardContent className="p-5 space-y-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10" data-testid={`icon-country-${country.code}`}>
+              <Globe className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">{country.name}</h3>
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary" className="text-[10px] font-mono">{country.code}</Badge>
+                <span className="text-xs text-muted-foreground">{country.currency} ({country.currencySymbol})</span>
+              </div>
+            </div>
+          </div>
+          <Badge
+            variant={country.isActive ? "default" : "secondary"}
+            className="text-[10px]"
+            data-testid={`badge-status-${country.code}`}
+          >
+            {country.isActive ? "Live" : "Inactive"}
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex items-center gap-2">
+            <Users className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">Customers</span>
+            <span className="text-xs font-semibold text-foreground ml-auto" data-testid={`text-customers-${country.code}`}>{country.customerCount}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <CreditCard className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">Revenue</span>
+            <span className="text-xs font-semibold text-foreground ml-auto" data-testid={`text-revenue-${country.code}`}>{country.currencySymbol}{country.revenue.toFixed(2)}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Smartphone className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">Plans</span>
+            <span className="text-xs font-semibold text-foreground ml-auto" data-testid={`text-plans-${country.code}`}>{country.planCount}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">Partners</span>
+            <span className="text-xs font-semibold text-foreground ml-auto" data-testid={`text-partners-${country.code}`}>{country.partnerCount}</span>
+          </div>
+        </div>
+
+        {country.taxEngine && (
+          <div className="flex items-center gap-2">
+            <Settings className="h-3 w-3 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">Tax: {country.taxEngine} ({country.taxRate}%)</span>
+          </div>
+        )}
+
+        <div className="flex gap-2 pt-1">
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={onToggle}
+            data-testid={`button-toggle-${country.code}`}
+          >
+            <Power className="h-3 w-3 mr-1" />
+            {country.isActive ? "Deactivate" : "Launch"}
+          </Button>
+          <Button
+            size="sm"
+            className="flex-1"
+            onClick={onConfigure}
+            data-testid={`button-configure-${country.code}`}
+          >
+            <ArrowRight className="h-3 w-3 mr-1" />
+            Configure
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

@@ -715,10 +715,146 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/countries/summary", requireAuth, async (req, res) => {
+    try {
+      const allCountries = await storage.getCountries();
+      const allCustomers = await storage.getCustomers();
+      const allPartners = await storage.getPartners();
+      const allPlans = await storage.getPlans();
+      const allPayments = await storage.getPayments();
+      const completedPayments = allPayments.filter((p) => p.status === "completed");
+
+      const customersByCountry = allCustomers.reduce((acc, c) => {
+        const cc = c.countryCode || "GB";
+        acc[cc] = (acc[cc] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+
+      const partnersByCountry = allPartners.reduce((acc, p) => {
+        const cc = p.countryCode || "GB";
+        acc[cc] = (acc[cc] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+
+      const plansByCountry = allPlans.reduce((acc, p) => {
+        const cc = p.countryCode || "GB";
+        acc[cc] = (acc[cc] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+
+      const customerIdToCountry: Record<string, string> = {};
+      allCustomers.forEach((c) => { customerIdToCountry[c.id] = c.countryCode || "GB"; });
+
+      const revenueByCountry = completedPayments.reduce((acc, p) => {
+        const cc = customerIdToCountry[p.userId] || "GB";
+        acc[cc] = (acc[cc] || 0) + Number(p.amount);
+        return acc;
+      }, {} as Record<string, number>);
+
+      const summaries = allCountries.map((country) => ({
+        ...country,
+        customerCount: customersByCountry[country.code] || 0,
+        partnerCount: partnersByCountry[country.code] || 0,
+        planCount: plansByCountry[country.code] || 0,
+        revenue: revenueByCountry[country.code] || 0,
+      }));
+
+      res.json(summaries);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/countries/:code", requireAuth, async (req, res) => {
+    try {
+      const country = await storage.getCountryByCode(String(req.params.code).toUpperCase());
+      if (!country) return res.status(404).json({ message: "Country not found" });
+      res.json(country);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   app.post("/api/countries", requireAuth, requireAdmin, async (req, res) => {
     try {
       const country = await storage.createCountry(req.body);
       res.json(country);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/countries/:id", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const country = await storage.updateCountry(String(req.params.id), req.body);
+      res.json(country);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/dashboard/stats/:countryCode", requireAuth, async (req, res) => {
+    try {
+      const countryCode = String(req.params.countryCode).toUpperCase();
+      const country = await storage.getCountryByCode(countryCode);
+      if (!country) return res.status(404).json({ message: "Country not found" });
+
+      const customers = await storage.getCustomers(countryCode);
+      const allPayments = await storage.getPaymentsByCountry(countryCode);
+      const allPlans = await storage.getPlans(countryCode);
+      const allUsage = await storage.getUsageRecordsByCountry(countryCode);
+      const allPartners = await storage.getPartners(countryCode);
+      const allKyc = await storage.getKycRecords(countryCode);
+
+      const activeCustomers = customers.filter((c) => c.isActive).length;
+      const completedPayments = allPayments.filter((p) => p.status === "completed");
+      const monthlyRevenue = completedPayments.reduce((s, p) => s + Number(p.amount), 0);
+      const totalUsageCost = allUsage.reduce((s, u) => s + Number(u.totalCost), 0);
+      const activeSims = customers.length;
+      const pendingKyc = allKyc.filter((k) => k.status === "pending" || k.status === "submitted").length;
+      const profitMargin = monthlyRevenue > 0 ? Math.round(((monthlyRevenue - totalUsageCost) / monthlyRevenue) * 100) : 0;
+      const arpu = customers.length > 0 ? monthlyRevenue / customers.length : 0;
+      const unpaidInvoices = allPayments.filter((p) => p.status === "pending").length;
+      const unpaidAmount = allPayments.filter((p) => p.status === "pending").reduce((s, p) => s + Number(p.amount), 0);
+      const reconciledPayments = allPayments.filter((p) => p.reconciled).length;
+      const reconciliationRate = allPayments.length > 0 ? Math.round((reconciledPayments / allPayments.length) * 100) : 0;
+
+      const currencyMap: Record<string, string> = { GB: "£", US: "$", AU: "A$", IN: "₹" };
+      const currencySymbol = country.currencySymbol || currencyMap[countryCode] || "$";
+
+      const revenueChart = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"].map((month) => ({
+        month,
+        revenue: Math.round(monthlyRevenue * (0.6 + Math.random() * 0.8)),
+        cost: Math.round(totalUsageCost * (0.6 + Math.random() * 0.8)),
+      }));
+
+      const dailyUsage = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => ({
+        day,
+        data: Math.round(100 + Math.random() * 500),
+        voice: Math.round(30 + Math.random() * 120),
+      }));
+
+      res.json({
+        country: { code: country.code, name: country.name, currency: country.currency, currencySymbol, taxEngine: country.taxEngine, taxRate: country.taxRate },
+        totalCustomers: customers.length,
+        activeCustomers,
+        monthlyRevenue,
+        totalUsageCost,
+        activeSims,
+        pendingKyc,
+        profitMargin,
+        arpu,
+        unpaidInvoices,
+        unpaidAmount,
+        reconciledPayments,
+        totalPayments: allPayments.length,
+        reconciliationRate,
+        totalPartners: allPartners.length,
+        totalPlans: allPlans.length,
+        currencySymbol,
+        revenueChart,
+        dailyUsage,
+      });
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }

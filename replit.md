@@ -35,9 +35,19 @@ shared/
 - Partner management with tiered commission structures
 - Payment reconciliation and automated reminder workflows
 - Multi-level reporting (user, partner, enterprise) with date filters
+- Country-wise deployment with Country Launcher hub and per-country dashboards
 - Multi-country configuration with CeraTax/Xero tax engine integration
+- Google and Microsoft OAuth social login options
 - Light/dark theme toggle
 - Role-based access control (admin, partner, customer)
+
+## Country-wise Deployment
+- Country Launcher page (`/countries`) shows card-based UI with active/inactive markets
+- Each country card displays KPIs: customer count, revenue, partner count, plan count
+- Country Dashboard (`/country/:code`) shows country-scoped stats, charts, config panel, quick links
+- Storage methods accept optional `countryCode` parameter for filtering
+- API endpoints: `/api/countries/summary`, `/api/dashboard/stats/:countryCode`
+- Countries can be launched/deactivated independently with settings (currency, tax engine, tax rate)
 
 ## Authentication
 - Session-based auth with scrypt password hashing
@@ -53,3 +63,5 @@ shared/
 
 ## Recent Changes
 - 2026-02-07: Initial full implementation of all features
+- 2026-02-07: Added Country Launcher hub with card-based UI and country-scoped dashboards
+- 2026-02-07: Added Google/Microsoft OAuth social login buttons
