@@ -1,20 +1,28 @@
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { Smartphone, Loader2 } from "lucide-react";
+import { SiGoogle } from "react-icons/si";
+import { BsMicrosoft } from "react-icons/bs";
 
 export default function LoginPage() {
   const { login, register } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+
+  const { data: providers } = useQuery<{ google: boolean; microsoft: boolean }>({
+    queryKey: ["/api/auth/providers"],
+  });
 
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
   const [regForm, setRegForm] = useState({
@@ -68,37 +76,98 @@ export default function LoginPage() {
               </TabsList>
 
               <TabsContent value="login">
-                <form onSubmit={handleLogin} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="login-username">Username</Label>
-                    <Input
-                      id="login-username"
-                      data-testid="input-login-username"
-                      value={loginForm.username}
-                      onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
-                      placeholder="Enter your username"
-                      required
-                    />
+                <div className="space-y-4">
+                  <div className="flex flex-col gap-2">
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      data-testid="button-login-google"
+                      onClick={() => { window.location.href = "/api/auth/google"; }}
+                      disabled={!providers?.google}
+                    >
+                      <SiGoogle className="h-4 w-4" />
+                      <span>Continue with Google</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      data-testid="button-login-microsoft"
+                      onClick={() => { window.location.href = "/api/auth/microsoft"; }}
+                      disabled={!providers?.microsoft}
+                    >
+                      <BsMicrosoft className="h-4 w-4" />
+                      <span>Continue with Microsoft</span>
+                    </Button>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="login-password">Password</Label>
-                    <Input
-                      id="login-password"
-                      type="password"
-                      data-testid="input-login-password"
-                      value={loginForm.password}
-                      onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-                      placeholder="Enter your password"
-                      required
-                    />
+
+                  <div className="flex items-center gap-3">
+                    <Separator className="flex-1" />
+                    <span className="text-xs text-muted-foreground uppercase">or</span>
+                    <Separator className="flex-1" />
                   </div>
-                  <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-login">
-                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Sign In"}
-                  </Button>
-                </form>
+
+                  <form onSubmit={handleLogin} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="login-username">Username</Label>
+                      <Input
+                        id="login-username"
+                        data-testid="input-login-username"
+                        value={loginForm.username}
+                        onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
+                        placeholder="Enter your username"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="login-password">Password</Label>
+                      <Input
+                        id="login-password"
+                        type="password"
+                        data-testid="input-login-password"
+                        value={loginForm.password}
+                        onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                        placeholder="Enter your password"
+                        required
+                      />
+                    </div>
+                    <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-login">
+                      {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Sign In"}
+                    </Button>
+                  </form>
+                </div>
               </TabsContent>
 
               <TabsContent value="register">
+                <div className="space-y-4">
+                  <div className="flex flex-col gap-2">
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      data-testid="button-register-google"
+                      onClick={() => { window.location.href = "/api/auth/google"; }}
+                      disabled={!providers?.google}
+                    >
+                      <SiGoogle className="h-4 w-4" />
+                      <span>Sign up with Google</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      data-testid="button-register-microsoft"
+                      onClick={() => { window.location.href = "/api/auth/microsoft"; }}
+                      disabled={!providers?.microsoft}
+                    >
+                      <BsMicrosoft className="h-4 w-4" />
+                      <span>Sign up with Microsoft</span>
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <Separator className="flex-1" />
+                    <span className="text-xs text-muted-foreground uppercase">or</span>
+                    <Separator className="flex-1" />
+                  </div>
+
                 <form onSubmit={handleRegister} className="space-y-4">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-2">
@@ -196,6 +265,7 @@ export default function LoginPage() {
                     {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Account"}
                   </Button>
                 </form>
+                </div>
               </TabsContent>
             </Tabs>
           </CardContent>

@@ -2,6 +2,9 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
+import passport from "passport";
+import { Strategy as GoogleStrategy } from "passport-google-oauth20";
+import { Strategy as MicrosoftStrategy } from "passport-microsoft";
 import { storage } from "./storage";
 import { pool } from "./db";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
@@ -54,6 +57,146 @@ export async function registerRoutes(
   );
 
   registerObjectStorageRoutes(app);
+
+  app.use(passport.initialize());
+  app.use(passport.session());
+
+  passport.serializeUser((user: any, done) => {
+    done(null, user.id);
+  });
+
+  passport.deserializeUser(async (id: string, done) => {
+    try {
+      const user = await storage.getUser(id);
+      done(null, user || null);
+    } catch (err) {
+      done(err, null);
+    }
+  });
+
+  async function findOrCreateOAuthUser(profile: { email: string; firstName: string; lastName: string; avatarUrl?: string }) {
+    let user = await storage.getUserByEmail(profile.email);
+    if (!user) {
+      const randomPass = await hashPassword(randomBytes(32).toString("hex"));
+      const username = profile.email.split("@")[0] + "_" + randomBytes(4).toString("hex");
+      user = await storage.createUser({
+        username,
+        email: profile.email,
+        password: randomPass,
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        avatarUrl: profile.avatarUrl || null,
+        role: "customer",
+        countryCode: "GB",
+        currency: "GBP",
+        isActive: true,
+      });
+    }
+    return user;
+  }
+
+  const appUrl = process.env.REPLIT_DEV_DOMAIN
+    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+    : `http://localhost:5000`;
+
+  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+    passport.use(
+      new GoogleStrategy(
+        {
+          clientID: process.env.GOOGLE_CLIENT_ID,
+          clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+          callbackURL: `${appUrl}/api/auth/google/callback`,
+        },
+        async (_accessToken, _refreshToken, profile, done) => {
+          try {
+            const email = profile.emails?.[0]?.value;
+            if (!email) return done(new Error("No email from Google"), undefined);
+            const user = await findOrCreateOAuthUser({
+              email,
+              firstName: profile.name?.givenName || "",
+              lastName: profile.name?.familyName || "",
+              avatarUrl: profile.photos?.[0]?.value,
+            });
+            done(null, user);
+          } catch (err) {
+            done(err as Error, undefined);
+          }
+        }
+      )
+    );
+  }
+
+  if (process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET) {
+    passport.use(
+      new MicrosoftStrategy(
+        {
+          clientID: process.env.MICROSOFT_CLIENT_ID,
+          clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
+          callbackURL: `${appUrl}/api/auth/microsoft/callback`,
+          scope: ["user.read"],
+        },
+        async (_accessToken: string, _refreshToken: string, profile: any, done: any) => {
+          try {
+            const email = profile.emails?.[0]?.value || profile._json?.mail || profile._json?.userPrincipalName;
+            if (!email) return done(new Error("No email from Microsoft"), undefined);
+            const user = await findOrCreateOAuthUser({
+              email,
+              firstName: profile.name?.givenName || profile.displayName?.split(" ")[0] || "",
+              lastName: profile.name?.familyName || profile.displayName?.split(" ").slice(1).join(" ") || "",
+              avatarUrl: undefined,
+            });
+            done(null, user);
+          } catch (err) {
+            done(err as Error, undefined);
+          }
+        }
+      )
+    );
+  }
+
+  const googleConfigured = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  const microsoftConfigured = !!(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET);
+
+  if (googleConfigured) {
+    app.get("/api/auth/google", passport.authenticate("google", { scope: ["profile", "email"] }));
+    app.get(
+      "/api/auth/google/callback",
+      passport.authenticate("google", { failureRedirect: "/login?error=google_failed" }),
+      (req: Request, res: Response) => {
+        const user = req.user as any;
+        (req.session as any).userId = user.id;
+        (req.session as any).userRole = user.role;
+        res.redirect("/");
+      }
+    );
+  } else {
+    app.get("/api/auth/google", (_req, res) => res.status(503).json({ message: "Google login not configured" }));
+    app.get("/api/auth/google/callback", (_req, res) => res.status(503).json({ message: "Google login not configured" }));
+  }
+
+  if (microsoftConfigured) {
+    app.get("/api/auth/microsoft", passport.authenticate("microsoft", { prompt: "select_account" }));
+    app.get(
+      "/api/auth/microsoft/callback",
+      passport.authenticate("microsoft", { failureRedirect: "/login?error=microsoft_failed" }),
+      (req: Request, res: Response) => {
+        const user = req.user as any;
+        (req.session as any).userId = user.id;
+        (req.session as any).userRole = user.role;
+        res.redirect("/");
+      }
+    );
+  } else {
+    app.get("/api/auth/microsoft", (_req, res) => res.status(503).json({ message: "Microsoft login not configured" }));
+    app.get("/api/auth/microsoft/callback", (_req, res) => res.status(503).json({ message: "Microsoft login not configured" }));
+  }
+
+  app.get("/api/auth/providers", (_req, res) => {
+    res.json({
+      google: googleConfigured,
+      microsoft: microsoftConfigured,
+    });
+  });
 
   // Seed database on startup
   try {
