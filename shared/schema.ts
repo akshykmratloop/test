@@ -184,6 +184,9 @@ export const countries = pgTable("countries", {
   currencySymbol: text("currency_symbol").notNull(),
   taxEngine: text("tax_engine"),
   taxRate: decimal("tax_rate", { precision: 5, scale: 2 }).notNull().default("0"),
+  dataRegion: text("data_region"),
+  dataCenter: text("data_center"),
+  complianceFramework: text("compliance_framework"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   ArrowLeft, Users, CreditCard, Activity, TrendingUp, Smartphone,
-  Building2, FileCheck, Settings, Globe, BarChart3, CheckCircle2, Power
+  Building2, FileCheck, Settings, Globe, BarChart3, CheckCircle2, Power,
+  Shield, Server, MapPin
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -254,6 +255,43 @@ export default function CountryDashboardPage() {
             <div>
               <span className="text-xs text-muted-foreground">Status</span>
               <p className="text-sm font-medium text-foreground">{countryData?.isActive ? "Active" : "Inactive"}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="p-4 pb-2">
+          <div className="flex items-center gap-2">
+            <Shield className="h-4 w-4 text-primary" />
+            <h3 className="text-sm font-semibold text-foreground">Data Residency & Compliance</h3>
+          </div>
+          <p className="text-xs text-muted-foreground">All customer data for {country.name} is stored in-country per telecom regulations</p>
+        </CardHeader>
+        <CardContent className="p-4 pt-0">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="flex items-start gap-3 p-3 border rounded-md">
+              <Server className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+              <div>
+                <span className="text-xs text-muted-foreground">Data Center</span>
+                <p className="text-sm font-medium text-foreground" data-testid="text-data-center">{countryData?.dataCenter || "Not configured"}</p>
+                <p className="text-xs text-muted-foreground font-mono" data-testid="text-data-region">{countryData?.dataRegion || "N/A"}</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 p-3 border rounded-md">
+              <Shield className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+              <div>
+                <span className="text-xs text-muted-foreground">Compliance Framework</span>
+                <p className="text-sm font-medium text-foreground" data-testid="text-compliance">{countryData?.complianceFramework || "Not configured"}</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 p-3 border rounded-md">
+              <MapPin className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+              <div>
+                <span className="text-xs text-muted-foreground">Data Sovereignty</span>
+                <p className="text-sm font-medium text-foreground">In-Country</p>
+                <p className="text-xs text-muted-foreground">CDR, billing, KYC data stored locally</p>
+              </div>
             </div>
           </div>
         </CardContent>

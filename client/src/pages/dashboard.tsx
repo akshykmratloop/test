@@ -9,7 +9,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import {
   Users, CreditCard, Activity, TrendingUp, TrendingDown,
-  AlertTriangle, CheckCircle2, Clock, Smartphone, BarChart3, Globe, CalendarIcon
+  AlertTriangle, CheckCircle2, Clock, Smartphone, BarChart3, Globe, CalendarIcon,
+  Shield, Server
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -297,6 +298,42 @@ export default function DashboardPage() {
           icon={CheckCircle2}
         />
       </div>
+
+      {user?.role === "admin" && selectedCountry === "all" && (
+        <div className="flex items-center gap-3 p-3 border rounded-md bg-muted/30" data-testid="banner-federated">
+          <Shield className="h-4 w-4 text-primary shrink-0" />
+          <div className="flex-1">
+            <span className="text-xs font-medium text-foreground">Federated Data Architecture</span>
+            <span className="text-xs text-muted-foreground ml-1.5">
+              Aggregated view from {(countries || []).filter(c => c.isActive).length} regional data centers. Each country's data resides on servers within its own jurisdiction.
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            {(countries || []).filter(c => c.isActive).map((c) => (
+              <Badge key={c.code} variant="secondary" className="text-[9px] gap-1">
+                <Server className="h-2.5 w-2.5" />
+                {c.code}
+              </Badge>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {user?.role === "admin" && selectedCountry !== "all" && (
+        <div className="flex items-center gap-3 p-3 border rounded-md bg-muted/30" data-testid="banner-residency">
+          <Shield className="h-4 w-4 text-primary shrink-0" />
+          <div className="flex-1">
+            <span className="text-xs font-medium text-foreground">Data Residency: {selectedCountryName}</span>
+            <span className="text-xs text-muted-foreground ml-1.5">
+              All data sourced from in-country servers. Customer records, CDRs, and billing data do not leave this jurisdiction.
+            </span>
+          </div>
+          <Badge variant="secondary" className="text-[9px] gap-1">
+            <Server className="h-2.5 w-2.5" />
+            {selectedCountry}
+          </Badge>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>

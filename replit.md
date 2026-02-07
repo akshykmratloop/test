@@ -61,6 +61,14 @@ shared/
 - Schema push: `npm run db:push`
 - Auto-seeds on first startup
 
+## Data Residency Architecture
+- Countries table includes dataRegion, dataCenter, complianceFramework fields
+- Each country stores data in its own geographic region (e.g., eu-west-2 for UK, ap-southeast-2 for AU)
+- Dashboard shows federated architecture banner when viewing all countries (aggregation layer)
+- Dashboard shows data residency banner when viewing specific country
+- Country dashboard shows full Data Residency & Compliance section
+- Country Launcher page shows Data Residency Architecture overview with federated data model explanation
+
 ## Recent Changes
 - 2026-02-07: Initial full implementation of all features
 - 2026-02-07: Added Country Launcher hub with card-based UI and country-scoped dashboards
@@ -68,3 +76,5 @@ shared/
 - 2026-02-07: Added country flag icons (flag-icons CSS) to dashboard country filter dropdown
 - 2026-02-07: Added date filter to dashboard with Lifetime/This Month presets and custom date range picker
 - 2026-02-07: Backend /api/dashboard/stats now supports startDate and endDate query params for date filtering
+- 2026-02-07: Added data residency architecture with per-country data center, region, and compliance framework fields
+- 2026-02-07: Federated data architecture banners on main dashboard and country dashboards

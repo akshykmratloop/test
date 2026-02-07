@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Globe, Plus, Settings, Users, CreditCard, Smartphone, Building2, ArrowRight, Power, Rocket } from "lucide-react";
+import { Globe, Plus, Settings, Users, CreditCard, Smartphone, Building2, ArrowRight, Power, Rocket, Shield, Server } from "lucide-react";
 import { useState } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -21,6 +21,9 @@ interface CountrySummary {
   currencySymbol: string;
   taxEngine: string | null;
   taxRate: string;
+  dataRegion: string | null;
+  dataCenter: string | null;
+  complianceFramework: string | null;
   isActive: boolean;
   customerCount: number;
   partnerCount: number;
@@ -132,6 +135,42 @@ export default function CountriesPage() {
           )}
         </>
       )}
+
+      <Card>
+        <CardHeader className="p-5 pb-2">
+          <div className="flex items-center gap-2">
+            <Shield className="h-4 w-4 text-primary" />
+            <h3 className="text-sm font-semibold text-foreground">Data Residency Architecture</h3>
+          </div>
+          <p className="text-xs text-muted-foreground">Each country's data is stored on servers within that country's jurisdiction to comply with telecom regulations</p>
+        </CardHeader>
+        <CardContent className="p-5 pt-0">
+          <div className="space-y-3 mt-2">
+            <div className="flex items-start gap-3 p-3 border rounded-md">
+              <Server className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+              <div className="flex-1">
+                <p className="text-sm font-medium text-foreground">Federated Data Model</p>
+                <p className="text-xs text-muted-foreground">Customer records, CDRs, billing data, and KYC documents are stored in regional data centers. The admin dashboard acts as an aggregation layer, querying each country's API independently and combining results for the global view. No raw customer data crosses geographic boundaries.</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+              {(countries || []).filter(c => c.dataCenter).map((c) => (
+                <div key={c.code} className="flex items-center gap-2 p-2.5 border rounded-md" data-testid={`residency-${c.code}`}>
+                  <Server className="h-3 w-3 text-muted-foreground shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium text-foreground truncate">{c.name}</p>
+                    <p className="text-[10px] text-muted-foreground truncate">{c.dataCenter}</p>
+                    <p className="text-[10px] text-muted-foreground font-mono">{c.dataRegion}</p>
+                  </div>
+                  <Badge variant={c.isActive ? "default" : "secondary"} className="text-[9px] shrink-0">
+                    {c.isActive ? "Live" : "Standby"}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader className="p-5 pb-2">
@@ -275,6 +314,17 @@ function CountryCard({ country, onConfigure, onToggle }: {
           <div className="flex items-center gap-2">
             <Settings className="h-3 w-3 text-muted-foreground" />
             <span className="text-xs text-muted-foreground">Tax: {country.taxEngine} ({country.taxRate}%)</span>
+          </div>
+        )}
+
+        {country.dataCenter && (
+          <div className="flex items-center gap-2">
+            <Server className="h-3 w-3 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground" data-testid={`text-datacenter-${country.code}`}>{country.dataCenter}</span>
+            <Badge variant="secondary" className="text-[9px] ml-auto">
+              <Shield className="h-2.5 w-2.5 mr-1" />
+              In-Country
+            </Badge>
           </div>
         )}
 

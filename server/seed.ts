@@ -18,10 +18,10 @@ export async function seedDatabase() {
 
   // Countries
   const countriesData = [
-    { code: "GB", name: "United Kingdom", currency: "GBP", currencySymbol: "\u00a3", taxRate: "20", taxEngine: "xero", isActive: true },
-    { code: "AU", name: "Australia", currency: "AUD", currencySymbol: "A$", taxRate: "10", taxEngine: "xero", isActive: true },
-    { code: "US", name: "United States", currency: "USD", currencySymbol: "$", taxRate: "0", taxEngine: "ceratax", isActive: true },
-    { code: "IN", name: "India", currency: "INR", currencySymbol: "\u20b9", taxRate: "18", taxEngine: null, isActive: true },
+    { code: "GB", name: "United Kingdom", currency: "GBP", currencySymbol: "\u00a3", taxRate: "20", taxEngine: "xero", isActive: true, dataRegion: "eu-west-2", dataCenter: "London, UK", complianceFramework: "UK GDPR / Data Protection Act 2018" },
+    { code: "AU", name: "Australia", currency: "AUD", currencySymbol: "A$", taxRate: "10", taxEngine: "xero", isActive: true, dataRegion: "ap-southeast-2", dataCenter: "Sydney, Australia", complianceFramework: "Privacy Act 1988 / Telecommunications Act" },
+    { code: "US", name: "United States", currency: "USD", currencySymbol: "$", taxRate: "0", taxEngine: "ceratax", isActive: true, dataRegion: "us-east-1", dataCenter: "Virginia, USA", complianceFramework: "FCC / CCPA / State Privacy Laws" },
+    { code: "IN", name: "India", currency: "INR", currencySymbol: "\u20b9", taxRate: "18", taxEngine: null, isActive: true, dataRegion: "ap-south-1", dataCenter: "Mumbai, India", complianceFramework: "IT Act 2000 / DPDP Act 2023" },
   ];
   for (const c of countriesData) await storage.createCountry(c);
 
