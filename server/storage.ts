@@ -58,6 +58,9 @@ export interface IStorage {
   getSimInventory(countryCode?: string): Promise<SimInventory[]>;
   createSimInventory(inv: InsertSimInventory): Promise<SimInventory>;
   updateSimInventory(id: string, data: Partial<SimInventory>): Promise<SimInventory>;
+
+  getAllUsers(): Promise<User[]>;
+  updateUser(id: string, data: Partial<User>): Promise<User>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -277,6 +280,15 @@ export class DatabaseStorage implements IStorage {
   async updateSimInventory(id: string, data: Partial<SimInventory>): Promise<SimInventory> {
     const [r] = await db.update(simInventory).set(data).where(eq(simInventory.id, id)).returning();
     return r;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return db.select().from(users).orderBy(desc(users.createdAt));
+  }
+
+  async updateUser(id: string, data: Partial<User>): Promise<User> {
+    const [u] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    return u;
   }
 }
 

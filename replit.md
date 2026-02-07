@@ -40,6 +40,7 @@ shared/
 - Google and Microsoft OAuth social login options
 - Light/dark theme toggle
 - Role-based access control (admin, partner, customer)
+- User Management page (admin only) with role assignment and active/inactive toggling
 
 ## Country-wise Deployment
 - Country Launcher page (`/countries`) shows card-based UI with active/inactive markets
@@ -84,3 +85,4 @@ shared/
 - 2026-02-07: Added password visibility toggle (Eye/EyeOff) on login and registration forms
 - 2026-02-07: Added SIM Inventory section to dashboard analytics with eSIM and pSIM stock tracking (available, allocated, damaged counts with progress bars)
 - 2026-02-07: Added sim_inventory table for per-country eSIM/pSIM stock management
+- 2026-02-07: Added User Management page (/user-management) with role management, active/inactive toggle, search, and role filter cards

@@ -911,5 +911,53 @@ export async function registerRoutes(
     }
   });
 
+  // User Management (admin only)
+  app.get("/api/users", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const allUsers = await storage.getAllUsers();
+      const allPartners = await storage.getPartners();
+      const enriched = allUsers.map((u) => {
+        const partner = allPartners.find((p) => p.userId === u.id);
+        return { ...u, password: undefined, partnerName: partner?.companyName || null };
+      });
+      res.json(enriched);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/users/:id/role", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const { role } = req.body;
+      if (!["admin", "partner", "customer"].includes(role)) {
+        return res.status(400).json({ message: "Invalid role" });
+      }
+      const targetUser = await storage.getUser(req.params.id);
+      if (!targetUser) return res.status(404).json({ message: "User not found" });
+      if (targetUser.id === (req.session as any).userId) {
+        return res.status(400).json({ message: "Cannot change your own role" });
+      }
+      const updated = await storage.updateUser(req.params.id, { role });
+      res.json({ ...updated, password: undefined });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/users/:id/status", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const { isActive } = req.body;
+      const targetUser = await storage.getUser(req.params.id);
+      if (!targetUser) return res.status(404).json({ message: "User not found" });
+      if (targetUser.id === (req.session as any).userId) {
+        return res.status(400).json({ message: "Cannot deactivate your own account" });
+      }
+      const updated = await storage.updateUser(req.params.id, { isActive: !!isActive });
+      res.json({ ...updated, password: undefined });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   return httpServer;
 }

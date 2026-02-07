@@ -3,7 +3,7 @@ import { useAuth } from "@/lib/auth";
 import {
   LayoutDashboard, Users, UserPlus, CreditCard, FileCheck, BarChart3,
   Settings, Globe, LogOut, Smartphone, Activity, AlertTriangle,
-  Building2, HandCoins, Bell
+  Building2, HandCoins, Bell, UserCog
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
@@ -28,6 +28,7 @@ const adminMenuItems = [
   { title: "Reminders", url: "/reminders", icon: Bell },
   { title: "Reports", url: "/reports", icon: BarChart3 },
   { title: "Country Launcher", url: "/countries", icon: Globe },
+  { title: "User Management", url: "/user-management", icon: UserCog },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 

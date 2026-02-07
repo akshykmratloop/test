@@ -26,6 +26,7 @@ import CountriesPage from "@/pages/countries";
 import CountryDashboardPage from "@/pages/country-dashboard";
 import OnboardingPage from "@/pages/onboarding";
 import SettingsPage from "@/pages/settings";
+import UserManagementPage from "@/pages/user-management";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -45,6 +46,7 @@ function Router() {
       <Route path="/reports" component={ReportsPage} />
       <Route path="/countries" component={CountriesPage} />
       <Route path="/country/:code" component={CountryDashboardPage} />
+      <Route path="/user-management" component={UserManagementPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route component={NotFound} />
     </Switch>
