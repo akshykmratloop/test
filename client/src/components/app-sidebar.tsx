@@ -19,7 +19,7 @@ const adminMenuItems = [
   { title: "Customers", url: "/customers", icon: Users },
   { title: "Onboarding", url: "/onboarding", icon: UserPlus },
   { title: "KYC Verification", url: "/kyc", icon: FileCheck },
-  { title: "Plans & SIM", url: "/plans", icon: Smartphone },
+  { title: "Plans", url: "/plans", icon: Smartphone },
   { title: "Usage Tracking", url: "/usage", icon: Activity },
   { title: "Partners", url: "/partners", icon: Building2 },
   { title: "Commissions", url: "/commissions", icon: HandCoins },

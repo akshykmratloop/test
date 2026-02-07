@@ -29,8 +29,11 @@ export interface IStorage {
   updateKyc(id: string, data: Partial<KycRecord>): Promise<KycRecord>;
 
   getPlans(countryCode?: string): Promise<Plan[]>;
+  getAllPlans(countryCode?: string): Promise<Plan[]>;
   getPlan(id: string): Promise<Plan | undefined>;
   createPlan(plan: InsertPlan): Promise<Plan>;
+  updatePlan(id: string, data: Partial<Plan>): Promise<Plan>;
+  deletePlan(id: string): Promise<void>;
 
   getSubscription(id: string): Promise<Subscription | undefined>;
   getSubscriptionByUser(userId: string): Promise<Subscription | undefined>;
@@ -152,6 +155,13 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(plans).where(and(...conditions)).orderBy(plans.monthlyPrice);
   }
 
+  async getAllPlans(countryCode?: string): Promise<Plan[]> {
+    const conditions: any[] = [];
+    if (countryCode) conditions.push(eq(plans.countryCode, countryCode));
+    if (conditions.length === 0) return db.select().from(plans).orderBy(plans.monthlyPrice);
+    return db.select().from(plans).where(and(...conditions)).orderBy(plans.monthlyPrice);
+  }
+
   async getPlan(id: string): Promise<Plan | undefined> {
     const [plan] = await db.select().from(plans).where(eq(plans.id, id));
     return plan || undefined;
@@ -160,6 +170,15 @@ export class DatabaseStorage implements IStorage {
   async createPlan(plan: InsertPlan): Promise<Plan> {
     const [p] = await db.insert(plans).values(plan).returning();
     return p;
+  }
+
+  async updatePlan(id: string, data: Partial<Plan>): Promise<Plan> {
+    const [p] = await db.update(plans).set(data).where(eq(plans.id, id)).returning();
+    return p;
+  }
+
+  async deletePlan(id: string): Promise<void> {
+    await db.update(plans).set({ isActive: false }).where(eq(plans.id, id));
   }
 
   async getSubscription(id: string): Promise<Subscription | undefined> {

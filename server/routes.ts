@@ -462,6 +462,43 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/plans/all", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const countryCode = req.query.countryCode as string | undefined;
+      const allPlans = await storage.getAllPlans(countryCode);
+      res.json(allPlans);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/plans", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const plan = await storage.createPlan(req.body);
+      res.status(201).json(plan);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/plans/:id", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const plan = await storage.updatePlan(req.params.id, req.body);
+      res.json(plan);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/plans/:id", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      await storage.deletePlan(req.params.id);
+      res.json({ message: "Plan deactivated" });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   // Subscriptions
   app.get("/api/subscriptions/my", requireAuth, async (req, res) => {
     try {
