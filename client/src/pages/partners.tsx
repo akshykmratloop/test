@@ -20,6 +20,7 @@ import { useState } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export default function PartnersPage() {
   const { toast } = useToast();
@@ -308,15 +309,30 @@ export default function PartnersPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
-                          <Button size="icon" variant="ghost" onClick={() => openDetailDialog(partner)} data-testid={`button-view-partner-${partner.id}`}>
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          <Button size="icon" variant="ghost" onClick={() => openEditDialog(partner)} data-testid={`button-edit-partner-${partner.id}`}>
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button size="icon" variant="ghost" onClick={() => impersonateMutation.mutate(partner.id)} data-testid={`button-impersonate-partner-${partner.id}`}>
-                            <LogIn className="h-4 w-4" />
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button size="icon" variant="ghost" onClick={() => openDetailDialog(partner)} data-testid={`button-view-partner-${partner.id}`}>
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>View Details</TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button size="icon" variant="ghost" onClick={() => openEditDialog(partner)} data-testid={`button-edit-partner-${partner.id}`}>
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Edit Partner</TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button size="icon" variant="ghost" onClick={() => impersonateMutation.mutate(partner.id)} data-testid={`button-impersonate-partner-${partner.id}`}>
+                                <LogIn className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Switch to Partner Mode</TooltipContent>
+                          </Tooltip>
                         </div>
                       </TableCell>
                     </TableRow>
