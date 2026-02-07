@@ -111,3 +111,8 @@ shared/
 - 2026-02-07: Country dashboard config section shows domain and brand color; country launcher cards show domain
 - 2026-02-07: Partner profile affiliate section now shows per-country QR codes grid, each using country's domain for link and country's brandColor for QR styling
 - 2026-02-07: Seeded country domains: mvno.co.uk (GB), mvno.com.au (AU), mvno.us (US), mvno.in (IN), travel.mvno.com (GL)
+- 2026-02-07: Added qrInitials and qrInitialsColor fields to countries table for admin-configurable QR code centre text
+- 2026-02-07: Partner profile QR codes now display country initials (e.g. UK, AU, USA, IN, Travel) at the centre with white background
+- 2026-02-07: Country settings dialog and add-country dialog include QR Initials text and color inputs
+- 2026-02-07: Country dashboard config section shows QR Initials with preview
+- 2026-02-07: Seeded QR initials: UK (GB), AU (AU), USA (US), IN (IN), Travel (GL) all with white (#ffffff) text color
