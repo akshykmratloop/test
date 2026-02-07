@@ -78,3 +78,6 @@ shared/
 - 2026-02-07: Backend /api/dashboard/stats now supports startDate and endDate query params for date filtering
 - 2026-02-07: Added data residency architecture with per-country data center, region, and compliance framework fields
 - 2026-02-07: Federated data architecture banners on main dashboard and country dashboards
+- 2026-02-07: Added Global Travel SIM as a new market (code: GL) with multi-region data residency and GSMA/ITU compliance
+- 2026-02-07: Added 3 travel-specific plans (Travel Lite, Travel Plus, Travel Unlimited) for the Global Travel SIM
+- 2026-02-07: UI shows Plane icon and "Multi-Region" badge for Global Travel SIM across all pages
