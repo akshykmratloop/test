@@ -9,6 +9,8 @@ export const simStatusEnum = pgEnum("sim_status", ["inactive", "active", "suspen
 export const paymentStatusEnum = pgEnum("payment_status", ["pending", "completed", "failed", "refunded"]);
 export const reminderStatusEnum = pgEnum("reminder_status", ["scheduled", "sent", "failed", "cancelled"]);
 export const planTypeEnum = pgEnum("plan_type", ["base", "topup", "roaming"]);
+export const partnerSubRoleEnum = pgEnum("partner_sub_role", ["admin", "billing", "viewer"]);
+export const paymentLinkStatusEnum = pgEnum("payment_link_status", ["active", "paid", "expired", "cancelled"]);
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -24,6 +26,7 @@ export const users = pgTable("users", {
   countryCode: text("country_code").default("GB"),
   currency: text("currency").default("GBP"),
   partnerId: varchar("partner_id"),
+  parentPartnerId: varchar("parent_partner_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -47,12 +50,62 @@ export const partners = pgTable("partners", {
   isActive: boolean("is_active").notNull().default(true),
   totalEarnings: decimal("total_earnings", { precision: 12, scale: 2 }).notNull().default("0.00"),
   countryCode: text("country_code").default("GB"),
+  apiEnabled: boolean("api_enabled").notNull().default(false),
+  webhookUrl: text("webhook_url"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 export const partnersRelations = relations(partners, ({ one, many }) => ({
   user: one(users, { fields: [partners.userId], references: [users.id] }),
   customers: many(users),
+}));
+
+export const partnerApiKeys = pgTable("partner_api_keys", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  partnerId: varchar("partner_id").notNull(),
+  keyHash: text("key_hash").notNull(),
+  keyPrefix: text("key_prefix").notNull(),
+  label: text("label").notNull().default("Default"),
+  isActive: boolean("is_active").notNull().default(true),
+  lastUsedAt: timestamp("last_used_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const partnerApiKeysRelations = relations(partnerApiKeys, ({ one }) => ({
+  partner: one(partners, { fields: [partnerApiKeys.partnerId], references: [partners.id] }),
+}));
+
+export const partnerSubUsers = pgTable("partner_sub_users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  partnerId: varchar("partner_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  subRole: partnerSubRoleEnum("sub_role").notNull().default("viewer"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const partnerSubUsersRelations = relations(partnerSubUsers, ({ one }) => ({
+  partner: one(partners, { fields: [partnerSubUsers.partnerId], references: [partners.id] }),
+  user: one(users, { fields: [partnerSubUsers.userId], references: [users.id] }),
+}));
+
+export const paymentLinks = pgTable("payment_links", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  partnerId: varchar("partner_id").notNull(),
+  customerId: varchar("customer_id"),
+  customerEmail: text("customer_email"),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: text("currency").notNull().default("GBP"),
+  description: text("description"),
+  token: text("token").notNull().unique(),
+  status: paymentLinkStatusEnum("status").notNull().default("active"),
+  expiresAt: timestamp("expires_at"),
+  paidAt: timestamp("paid_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const paymentLinksRelations = relations(paymentLinks, ({ one }) => ({
+  partner: one(partners, { fields: [paymentLinks.partnerId], references: [partners.id] }),
 }));
 
 export const kycRecords = pgTable("kyc_records", {
@@ -162,6 +215,8 @@ export const payments = pgTable("payments", {
   reconciled: boolean("reconciled").notNull().default(false),
   reconciledAt: timestamp("reconciled_at"),
   discrepancyNote: text("discrepancy_note"),
+  paidByPartnerId: varchar("paid_by_partner_id"),
+  paymentLinkId: varchar("payment_link_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -224,6 +279,9 @@ export const insertUsageSchema = createInsertSchema(usageRecords).omit({ id: tru
 export const insertPaymentSchema = createInsertSchema(payments).omit({ id: true, createdAt: true, reconciledAt: true });
 export const insertReminderSchema = createInsertSchema(paymentReminders).omit({ id: true, createdAt: true });
 export const insertCountrySchema = createInsertSchema(countries).omit({ id: true, createdAt: true });
+export const insertPartnerApiKeySchema = createInsertSchema(partnerApiKeys).omit({ id: true, createdAt: true, lastUsedAt: true });
+export const insertPartnerSubUserSchema = createInsertSchema(partnerSubUsers).omit({ id: true, createdAt: true });
+export const insertPaymentLinkSchema = createInsertSchema(paymentLinks).omit({ id: true, createdAt: true, paidAt: true });
 
 export const loginSchema = z.object({
   username: z.string().min(3),
@@ -261,3 +319,9 @@ export type InsertCountry = z.infer<typeof insertCountrySchema>;
 export type Country = typeof countries.$inferSelect;
 export type InsertSimInventory = z.infer<typeof insertSimInventorySchema>;
 export type SimInventory = typeof simInventory.$inferSelect;
+export type InsertPartnerApiKey = z.infer<typeof insertPartnerApiKeySchema>;
+export type PartnerApiKey = typeof partnerApiKeys.$inferSelect;
+export type InsertPartnerSubUser = z.infer<typeof insertPartnerSubUserSchema>;
+export type PartnerSubUser = typeof partnerSubUsers.$inferSelect;
+export type InsertPaymentLink = z.infer<typeof insertPaymentLinkSchema>;
+export type PaymentLink = typeof paymentLinks.$inferSelect;
