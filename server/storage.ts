@@ -7,8 +7,9 @@ import {
   type PartnerApiKey, type InsertPartnerApiKey,
   type PartnerSubUser, type InsertPartnerSubUser,
   type PaymentLink, type InsertPaymentLink,
+  type AffiliateReferral, type InsertAffiliateReferral,
   users, partners, kycRecords, plans, subscriptions, usageRecords, payments, paymentReminders, countries, simInventory,
-  partnerApiKeys, partnerSubUsers, paymentLinks
+  partnerApiKeys, partnerSubUsers, paymentLinks, affiliateReferrals
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gte, lte, desc, sql, ne, isNull, inArray } from "drizzle-orm";
@@ -85,6 +86,12 @@ export interface IStorage {
   getPaymentLinkByToken(token: string): Promise<PaymentLink | undefined>;
   createPaymentLink(link: InsertPaymentLink): Promise<PaymentLink>;
   updatePaymentLink(id: string, data: Partial<PaymentLink>): Promise<PaymentLink>;
+
+  getAffiliateReferrals(partnerId?: string): Promise<AffiliateReferral[]>;
+  getAffiliateReferralByCode(code: string): Promise<AffiliateReferral[]>;
+  createAffiliateReferral(referral: InsertAffiliateReferral): Promise<AffiliateReferral>;
+  updateAffiliateReferral(id: string, data: Partial<AffiliateReferral>): Promise<AffiliateReferral>;
+  getPartnerByAffiliateCode(code: string): Promise<Partner | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -394,6 +401,32 @@ export class DatabaseStorage implements IStorage {
   async updatePaymentLink(id: string, data: Partial<PaymentLink>): Promise<PaymentLink> {
     const [l] = await db.update(paymentLinks).set(data).where(eq(paymentLinks.id, id)).returning();
     return l;
+  }
+
+  async getAffiliateReferrals(partnerId?: string): Promise<AffiliateReferral[]> {
+    if (partnerId) {
+      return db.select().from(affiliateReferrals).where(eq(affiliateReferrals.partnerId, partnerId)).orderBy(desc(affiliateReferrals.createdAt));
+    }
+    return db.select().from(affiliateReferrals).orderBy(desc(affiliateReferrals.createdAt));
+  }
+
+  async getAffiliateReferralByCode(code: string): Promise<AffiliateReferral[]> {
+    return db.select().from(affiliateReferrals).where(eq(affiliateReferrals.affiliateCode, code)).orderBy(desc(affiliateReferrals.createdAt));
+  }
+
+  async createAffiliateReferral(referral: InsertAffiliateReferral): Promise<AffiliateReferral> {
+    const [r] = await db.insert(affiliateReferrals).values(referral).returning();
+    return r;
+  }
+
+  async updateAffiliateReferral(id: string, data: Partial<AffiliateReferral>): Promise<AffiliateReferral> {
+    const [r] = await db.update(affiliateReferrals).set(data).where(eq(affiliateReferrals.id, id)).returning();
+    return r;
+  }
+
+  async getPartnerByAffiliateCode(code: string): Promise<Partner | undefined> {
+    const [p] = await db.select().from(partners).where(eq(partners.affiliateCode, code));
+    return p || undefined;
   }
 }
 
