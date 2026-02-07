@@ -11,6 +11,7 @@ export const reminderStatusEnum = pgEnum("reminder_status", ["scheduled", "sent"
 export const planTypeEnum = pgEnum("plan_type", ["base", "topup", "roaming"]);
 export const partnerSubRoleEnum = pgEnum("partner_sub_role", ["admin", "billing", "viewer"]);
 export const paymentLinkStatusEnum = pgEnum("payment_link_status", ["active", "paid", "expired", "cancelled"]);
+export const referralStatusEnum = pgEnum("referral_status", ["clicked", "signed_up", "subscribed", "converted"]);
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -54,6 +55,7 @@ export const partners = pgTable("partners", {
   webhookUrl: text("webhook_url"),
   logoUrl: text("logo_url"),
   colorTheme: text("color_theme").default("#3b82f6"),
+  affiliateCode: text("affiliate_code").unique(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -270,6 +272,28 @@ export const simInventory = pgTable("sim_inventory", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const affiliateReferrals = pgTable("affiliate_referrals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  partnerId: varchar("partner_id").notNull(),
+  affiliateCode: text("affiliate_code").notNull(),
+  referredUserId: varchar("referred_user_id"),
+  referredEmail: text("referred_email"),
+  status: referralStatusEnum("status").notNull().default("clicked"),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  attributedRevenue: decimal("attributed_revenue", { precision: 12, scale: 2 }).notNull().default("0.00"),
+  commissionEarned: decimal("commission_earned", { precision: 10, scale: 2 }).notNull().default("0.00"),
+  convertedAt: timestamp("converted_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const affiliateReferralsRelations = relations(affiliateReferrals, ({ one }) => ({
+  partner: one(partners, { fields: [affiliateReferrals.partnerId], references: [partners.id] }),
+  referredUser: one(users, { fields: [affiliateReferrals.referredUserId], references: [users.id] }),
+}));
+
+export const insertAffiliateReferralSchema = createInsertSchema(affiliateReferrals).omit({ id: true, createdAt: true, convertedAt: true });
+
 export const insertSimInventorySchema = createInsertSchema(simInventory).omit({ id: true, createdAt: true, updatedAt: true });
 
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
@@ -327,3 +351,5 @@ export type InsertPartnerSubUser = z.infer<typeof insertPartnerSubUserSchema>;
 export type PartnerSubUser = typeof partnerSubUsers.$inferSelect;
 export type InsertPaymentLink = z.infer<typeof insertPaymentLinkSchema>;
 export type PaymentLink = typeof paymentLinks.$inferSelect;
+export type InsertAffiliateReferral = z.infer<typeof insertAffiliateReferralSchema>;
+export type AffiliateReferral = typeof affiliateReferrals.$inferSelect;
