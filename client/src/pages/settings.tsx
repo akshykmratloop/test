@@ -10,8 +10,13 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, Moon, Sun, Shield, Globe, Plus, Pencil, Trash2, GripVertical, Layers, GitBranch } from "lucide-react";
+import {
+  Settings, Moon, Sun, Shield, Globe, Plus, Pencil, Trash2, GripVertical, Layers, GitBranch,
+  CreditCard, Receipt, Landmark, Wifi, Languages, Lock, Palette, Users, Plug, Building2,
+  Route, Headphones, Search
+} from "lucide-react";
 import { useState } from "react";
+import { useLocation } from "wouter";
 
 interface OrderSource {
   id: string;
@@ -423,16 +428,202 @@ function PipelineStageManager() {
   );
 }
 
+const settingsCategories = [
+  { title: "Payment", description: "Choose the way you get paid by customers.", icon: CreditCard, path: "/settings" },
+  { title: "Billing", description: "Manage your billing configuration.", icon: Receipt, path: "/settings" },
+  { title: "Tax", description: "Configure how taxes are collected from your end customers.", icon: Landmark, path: "/settings" },
+  { title: "E-SIM", description: "Enable and set up the eSIM capability.", icon: Wifi, path: "/settings" },
+  { title: "Language & Region", description: "Choose the language and regional format people see on your site.", icon: Languages, path: "/settings" },
+  { title: "Login & Authentication", description: "Set up login and authentication methods for your channels.", icon: Lock, path: "/settings" },
+  { title: "Branding", description: "Customize colors, fonts, imagery and logos.", icon: Palette, path: "/settings" },
+  { title: "Users and Groups", description: "Invite people to work on this site, assign them roles and set their permissions.", icon: Users, path: "/user-management" },
+  { title: "Integrations", description: "Seamless cross-platform integrations for efficiency.", icon: Plug, path: "/integrations" },
+  { title: "Lines of Business", description: "Configure your business specific capabilities and journeys.", icon: Building2, path: "/settings" },
+  { title: "Customer Journeys", description: "Configure your customer journeys per channel.", icon: Route, path: "/settings" },
+  { title: "Customer Care", description: "Configure your custom actions for customer care.", icon: Headphones, path: "/settings" },
+];
+
+function SettingsCategoryCard({ title, description, icon: Icon, path, onClick }: {
+  title: string; description: string; icon: any; path: string; onClick: () => void;
+}) {
+  return (
+    <Card className="hover-elevate cursor-pointer" onClick={onClick} data-testid={`settings-card-${title.toLowerCase().replace(/\s+/g, '-')}`}>
+      <CardContent className="p-5">
+        <div className="flex flex-col gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10">
+            <Icon className="h-5 w-5 text-primary" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{description}</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function SettingsPage() {
   const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const [, setLocation] = useLocation();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeSection, setActiveSection] = useState<string | null>(null);
+
+  const filteredCategories = settingsCategories.filter((cat) =>
+    cat.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    cat.description.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const handleCategoryClick = (cat: typeof settingsCategories[0]) => {
+    if (cat.path !== "/settings") {
+      setLocation(cat.path);
+    } else {
+      setActiveSection(cat.title);
+    }
+  };
+
+  if (activeSection) {
+    return (
+      <div className="p-6 space-y-6">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="sm" onClick={() => setActiveSection(null)} data-testid="button-back-settings">
+            <span className="mr-1">&larr;</span> Settings
+          </Button>
+          <span className="text-sm text-muted-foreground">/</span>
+          <span className="text-sm font-medium text-foreground">{activeSection}</span>
+        </div>
+
+        {activeSection === "Payment" || activeSection === "Billing" || activeSection === "Tax" ? (
+          <Card>
+            <CardHeader className="p-5 pb-3">
+              <h3 className="text-sm font-semibold text-foreground">{activeSection} Settings</h3>
+            </CardHeader>
+            <CardContent className="p-5 pt-0">
+              <p className="text-sm text-muted-foreground">Configure your {activeSection.toLowerCase()} settings. This section allows you to manage {activeSection.toLowerCase()} configurations for your MVNO platform.</p>
+              <Badge variant="outline" className="mt-3">Coming Soon</Badge>
+            </CardContent>
+          </Card>
+        ) : activeSection === "Login & Authentication" ? (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader className="p-5 pb-3">
+                <div className="flex items-center gap-2">
+                  <Shield className="h-4 w-4 text-muted-foreground" />
+                  <h3 className="text-sm font-semibold text-foreground">Security</h3>
+                </div>
+              </CardHeader>
+              <CardContent className="p-5 pt-0 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-foreground">Two-Factor Authentication</p>
+                    <p className="text-xs text-muted-foreground">Add an extra layer of security</p>
+                  </div>
+                  <Badge variant="outline">Coming Soon</Badge>
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-foreground">OTP via Mobile</p>
+                    <p className="text-xs text-muted-foreground">SMS verification</p>
+                  </div>
+                  <Badge variant="outline">Coming Soon</Badge>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        ) : activeSection === "Language & Region" ? (
+          <Card>
+            <CardHeader className="p-5 pb-3">
+              <div className="flex items-center gap-2">
+                <Globe className="h-4 w-4 text-muted-foreground" />
+                <h3 className="text-sm font-semibold text-foreground">Localization</h3>
+              </div>
+            </CardHeader>
+            <CardContent className="p-5 pt-0 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-foreground">Country</p>
+                  <p className="text-xs text-muted-foreground">{user?.countryCode || "GB"}</p>
+                </div>
+                <Badge variant="secondary">{user?.currency || "GBP"}</Badge>
+              </div>
+            </CardContent>
+          </Card>
+        ) : activeSection === "Branding" ? (
+          <Card>
+            <CardHeader className="p-5 pb-3">
+              <div className="flex items-center gap-2">
+                {theme === "dark" ? <Moon className="h-4 w-4 text-muted-foreground" /> : <Sun className="h-4 w-4 text-muted-foreground" />}
+                <h3 className="text-sm font-semibold text-foreground">Appearance & Branding</h3>
+              </div>
+            </CardHeader>
+            <CardContent className="p-5 pt-0 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-foreground">Dark Mode</p>
+                  <p className="text-xs text-muted-foreground">Switch between light and dark theme</p>
+                </div>
+                <Switch
+                  checked={theme === "dark"}
+                  onCheckedChange={toggleTheme}
+                  data-testid="switch-dark-mode"
+                />
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardHeader className="p-5 pb-3">
+              <h3 className="text-sm font-semibold text-foreground">{activeSection}</h3>
+            </CardHeader>
+            <CardContent className="p-5 pt-0">
+              <p className="text-sm text-muted-foreground">Configure your {activeSection.toLowerCase()} settings.</p>
+              <Badge variant="outline" className="mt-3">Coming Soon</Badge>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-foreground" data-testid="text-settings-title">Settings</h1>
-        <p className="text-sm text-muted-foreground">Manage your account and preferences</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-foreground" data-testid="text-settings-title">Settings</h1>
+          <p className="text-sm text-muted-foreground">Manage your account and platform preferences</p>
+        </div>
+        <div className="relative w-64">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search all settings"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+            data-testid="input-search-settings"
+          />
+        </div>
       </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        {filteredCategories.map((cat) => (
+          <SettingsCategoryCard
+            key={cat.title}
+            title={cat.title}
+            description={cat.description}
+            icon={cat.icon}
+            path={cat.path}
+            onClick={() => handleCategoryClick(cat)}
+          />
+        ))}
+      </div>
+
+      {filteredCategories.length === 0 && (
+        <div className="text-center py-12">
+          <Search className="h-8 w-8 text-muted-foreground mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">No settings found matching "{searchQuery}"</p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
@@ -484,49 +675,6 @@ export default function SettingsPage() {
                 onCheckedChange={toggleTheme}
                 data-testid="switch-dark-mode"
               />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="p-5 pb-3">
-            <div className="flex items-center gap-2">
-              <Globe className="h-4 w-4 text-muted-foreground" />
-              <h3 className="text-sm font-semibold text-foreground">Localization</h3>
-            </div>
-          </CardHeader>
-          <CardContent className="p-5 pt-0 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-foreground">Country</p>
-                <p className="text-xs text-muted-foreground">{user?.countryCode || "GB"}</p>
-              </div>
-              <Badge variant="secondary">{user?.currency || "GBP"}</Badge>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="p-5 pb-3">
-            <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-muted-foreground" />
-              <h3 className="text-sm font-semibold text-foreground">Security</h3>
-            </div>
-          </CardHeader>
-          <CardContent className="p-5 pt-0 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-foreground">Two-Factor Authentication</p>
-                <p className="text-xs text-muted-foreground">Add an extra layer of security</p>
-              </div>
-              <Badge variant="outline">Coming Soon</Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-foreground">OTP via Mobile</p>
-                <p className="text-xs text-muted-foreground">SMS verification</p>
-              </div>
-              <Badge variant="outline">Coming Soon</Badge>
             </div>
           </CardContent>
         </Card>

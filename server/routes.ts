@@ -383,12 +383,86 @@ export async function registerRoutes(
         { name: "Failed", count: allPayments.filter((p) => p.status === "failed").length, percentage: allPayments.length > 0 ? Math.round((allPayments.filter((p) => p.status === "failed").length / allPayments.length) * 100) : 0 },
       ];
 
-      const recentActivity = [
-        { type: "payment", message: "Payment received - " + (completedPayments[0]?.description || "Subscription"), time: "2 min ago" },
-        { type: "kyc", message: "KYC verified for new customer", time: "15 min ago" },
-        { type: "alert", message: "Failed payment detected", time: "1 hour ago" },
-        { type: "activity", message: "New customer registered", time: "3 hours ago" },
-      ];
+      const recentActivityItems: any[] = [];
+      const now = new Date();
+      const timeAgo = (d: Date) => {
+        const diffMs = now.getTime() - d.getTime();
+        const mins = Math.floor(diffMs / 60000);
+        if (mins < 1) return "Just now";
+        if (mins < 60) return `${mins} min ago`;
+        const hrs = Math.floor(mins / 60);
+        if (hrs < 24) return `${hrs} hour${hrs > 1 ? "s" : ""} ago`;
+        const days = Math.floor(hrs / 24);
+        return `${days} day${days > 1 ? "s" : ""} ago`;
+      };
+
+      for (const p of rawPayments.slice(0, 5)) {
+        const pDate = p.paymentDate ? new Date(p.paymentDate) : p.createdAt ? new Date(p.createdAt) : null;
+        if (pDate) {
+          const cust = customers.find(c => c.id === p.userId);
+          recentActivityItems.push({
+            type: "payment",
+            message: `Payment ${p.status === "completed" ? "received" : p.status} - ${p.description || "Subscription"}${cust ? ` (${cust.firstName} ${cust.lastName})` : ""}`,
+            time: timeAgo(pDate),
+            timestamp: pDate.getTime(),
+            refId: p.id,
+          });
+        }
+      }
+      for (const k of allKyc.slice(0, 3)) {
+        const kDate = k.submissionDate ? new Date(k.submissionDate) : null;
+        if (kDate) {
+          const cust = customers.find(c => c.id === k.userId);
+          recentActivityItems.push({
+            type: "kyc",
+            message: `KYC ${k.status} - ${cust ? `${cust.firstName} ${cust.lastName}` : "Customer"}`,
+            time: timeAgo(kDate),
+            timestamp: kDate.getTime(),
+            refId: k.id,
+          });
+        }
+      }
+      const latestCustomers = [...customers].sort((a, b) => {
+        const da = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const db = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return db - da;
+      }).slice(0, 3);
+      for (const c of latestCustomers) {
+        const cDate = c.createdAt ? new Date(c.createdAt) : null;
+        if (cDate) {
+          recentActivityItems.push({
+            type: "customer",
+            message: `New customer registered - ${c.firstName} ${c.lastName}`,
+            time: timeAgo(cDate),
+            timestamp: cDate.getTime(),
+            refId: c.id,
+          });
+        }
+      }
+      recentActivityItems.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      const recentActivity = recentActivityItems.slice(0, 8);
+
+      const planSubCounts: Record<string, { plan: any; count: number; revenue: number }> = {};
+      for (const sub of relevantSubs) {
+        const plan = planMap.get(sub.planId);
+        if (plan) {
+          if (!planSubCounts[plan.id]) {
+            planSubCounts[plan.id] = { plan, count: 0, revenue: 0 };
+          }
+          planSubCounts[plan.id].count++;
+          planSubCounts[plan.id].revenue += Number(plan.monthlyPrice || 0);
+        }
+      }
+      const topSellingPlans = Object.values(planSubCounts)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 5)
+        .map((item, i, arr) => ({
+          name: item.plan.name,
+          type: item.plan.planType || "base",
+          orders: item.count,
+          revenue: Math.round(item.revenue * 100) / 100,
+          performance: arr[0]?.count > 0 ? Math.round((item.count / arr[0].count) * 100) : 0,
+        }));
 
       const esimRecords = inventory.filter(i => i.simType === "eSIM");
       const psimRecords = inventory.filter(i => i.simType === "pSIM");
@@ -514,6 +588,30 @@ export async function registerRoutes(
         orderDateSeries,
       };
 
+      const openOrders = pendingOrders + processingOrders;
+      const blockedOrders = failedOrders;
+      const totalSubscriptionCount = relevantSubs.length;
+      const subscriptionRate = customers.length > 0 ? Math.round((totalSubscriptionCount / customers.length) * 100 * 10) / 10 : 0;
+
+      const last7Days = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(); d.setDate(d.getDate() - (6 - i));
+        return d.toISOString().split("T")[0];
+      });
+      const openOrdersSpark = last7Days.map(date => ({
+        date,
+        count: relevantSubs.filter(s => {
+          const sd = s.createdAt ? new Date(s.createdAt).toISOString().split("T")[0] : "";
+          return sd === date && (s.orderStatus === "pending" || s.orderStatus === "processing");
+        }).length,
+      }));
+      const blockedOrdersSpark = last7Days.map(date => ({
+        date,
+        count: relevantSubs.filter(s => {
+          const sd = s.createdAt ? new Date(s.createdAt).toISOString().split("T")[0] : "";
+          return sd === date && s.orderStatus === "failed";
+        }).length,
+      }));
+
       res.json({
         totalCustomers: customers.length, activeCustomers, monthlyRevenue,
         totalUsageCost, activeSims, pendingKyc, profitMargin, arpu,
@@ -521,7 +619,9 @@ export async function registerRoutes(
         reconciliationRate, currencySymbol, selectedCountry: countryFilter || "all",
         dateFilter: { startDate: startDateStr || null, endDate: endDateStr || null },
         revenueChart, dailyUsage, usageBreakdown, paymentStatus, recentActivity,
-        inventory: inventoryStats, orderAnalytics,
+        inventory: inventoryStats, orderAnalytics, topSellingPlans,
+        openOrders, blockedOrders, subscriptionRate,
+        openOrdersSpark, blockedOrdersSpark,
       });
     } catch (err: any) {
       res.status(500).json({ message: err.message });

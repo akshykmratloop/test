@@ -10,7 +10,8 @@ import { Calendar } from "@/components/ui/calendar";
 import {
   Users, CreditCard, Activity, TrendingUp, TrendingDown,
   AlertTriangle, CheckCircle2, Clock, Smartphone, BarChart3, Globe, CalendarIcon,
-  Shield, Server, Wifi, ScanLine, Package, ShoppingCart, ArrowRightLeft, Phone
+  Shield, Server, Wifi, ScanLine, Package, ShoppingCart, ArrowRightLeft, Phone,
+  FileCheck, UserPlus, Ban, ShoppingBag, Eye
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -379,6 +380,92 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card data-testid="card-active-subs">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-col gap-1">
+                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Active Subscriptions</span>
+                <span className="text-2xl font-bold text-foreground">{stats?.orderAnalytics?.totalOrders?.toLocaleString() || "0"}</span>
+                <span className="text-xs font-medium text-chart-2">{stats?.subscriptionRate || 0}% of Total Customers</span>
+              </div>
+              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-chart-2/10">
+                <ShoppingBag className="h-4 w-4 text-chart-2" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-conversion">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-col gap-1">
+                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Conversion Rate</span>
+                <span className="text-2xl font-bold text-foreground">
+                  {stats?.totalCustomers > 0
+                    ? `${Math.round(((stats?.orderAnalytics?.byStatus?.find((s: any) => s.name === "Completed")?.count || 0) / Math.max(stats?.orderAnalytics?.totalOrders, 1)) * 100)}%`
+                    : "0%"}
+                </span>
+                <span className="text-xs font-medium text-chart-1">Completed Orders</span>
+              </div>
+              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-chart-1/10">
+                <TrendingUp className="h-4 w-4 text-chart-1" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-open-orders">
+          <CardContent className="p-5">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Open Orders</span>
+                  <span className="text-2xl font-bold text-foreground">{stats?.openOrders || 0}</span>
+                </div>
+                <div className="flex h-9 w-9 items-center justify-center rounded-md bg-chart-4/10">
+                  <ShoppingCart className="h-4 w-4 text-chart-4" />
+                </div>
+              </div>
+              {(stats?.openOrdersSpark || []).length > 0 && (
+                <div className="h-10">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={stats.openOrdersSpark} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                      <Area type="monotone" dataKey="count" stroke="hsl(32, 98%, 48%)" fill="hsl(32, 98%, 48%)" fillOpacity={0.15} strokeWidth={1.5} dot={false} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-blocked-orders">
+          <CardContent className="p-5">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Blocked Orders</span>
+                  <span className="text-2xl font-bold text-foreground">{stats?.blockedOrders || 0}</span>
+                </div>
+                <div className="flex h-9 w-9 items-center justify-center rounded-md bg-destructive/10">
+                  <Ban className="h-4 w-4 text-destructive" />
+                </div>
+              </div>
+              {(stats?.blockedOrdersSpark || []).length > 0 && (
+                <div className="h-10">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={stats.blockedOrdersSpark} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                      <Area type="monotone" dataKey="count" stroke="hsl(0, 84%, 60%)" fill="hsl(0, 84%, 60%)" fillOpacity={0.15} strokeWidth={1.5} dot={false} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
       <Card data-testid="card-order-analytics">
         <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 p-5">
           <div>
@@ -627,6 +714,94 @@ export default function DashboardPage() {
           </Badge>
         </div>
       )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card data-testid="card-recent-activity">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 p-5">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">My Recent Activity</h3>
+              <p className="text-xs text-muted-foreground">Latest events across the platform</p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10">
+              <Clock className="h-4 w-4 text-primary" />
+            </div>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <div className="space-y-3">
+              {(stats?.recentActivity || []).length > 0 ? (
+                (stats.recentActivity as any[]).map((item: any, i: number) => {
+                  const ActivityIcon = item.type === "payment" ? CreditCard
+                    : item.type === "kyc" ? FileCheck
+                    : item.type === "customer" ? UserPlus
+                    : Activity;
+                  const iconColor = item.type === "payment" ? "text-chart-2"
+                    : item.type === "kyc" ? "text-chart-1"
+                    : item.type === "customer" ? "text-chart-5"
+                    : "text-muted-foreground";
+                  return (
+                    <div key={i} className="flex items-start gap-3" data-testid={`activity-item-${i}`}>
+                      <div className="relative mt-0.5">
+                        <div className={`flex h-7 w-7 items-center justify-center rounded-full bg-muted`}>
+                          <ActivityIcon className={`h-3.5 w-3.5 ${iconColor}`} />
+                        </div>
+                        {i < (stats.recentActivity as any[]).length - 1 && (
+                          <div className="absolute left-1/2 top-7 -translate-x-1/2 w-px h-3 bg-border" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-foreground leading-snug">{item.message}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{item.time}</p>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="text-xs text-muted-foreground text-center py-4">No recent activity</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-top-plans">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 p-5">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Top 5 Selling Plans</h3>
+              <p className="text-xs text-muted-foreground">By order volume</p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10">
+              <Smartphone className="h-4 w-4 text-primary" />
+            </div>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            {(stats?.topSellingPlans || []).length > 0 ? (
+              <div className="space-y-0">
+                <div className="grid grid-cols-12 gap-2 pb-2 border-b">
+                  <span className="col-span-4 text-xs font-medium text-muted-foreground">Plan</span>
+                  <span className="col-span-3 text-xs font-medium text-muted-foreground text-right">Revenue</span>
+                  <span className="col-span-2 text-xs font-medium text-muted-foreground text-right">Orders</span>
+                  <span className="col-span-3 text-xs font-medium text-muted-foreground text-right">Performance</span>
+                </div>
+                {(stats.topSellingPlans as any[]).map((plan: any, i: number) => (
+                  <div key={i} className="grid grid-cols-12 gap-2 py-2.5 border-b last:border-b-0 items-center" data-testid={`top-plan-${i}`}>
+                    <div className="col-span-4 min-w-0">
+                      <p className="text-sm font-medium text-foreground truncate">{plan.name}</p>
+                      <p className="text-xs text-muted-foreground capitalize">{plan.type}</p>
+                    </div>
+                    <span className="col-span-3 text-sm text-foreground text-right">{stats?.currencySymbol || "\u00a3"}{plan.revenue.toLocaleString()}</span>
+                    <span className="col-span-2 text-sm font-semibold text-foreground text-right">{plan.orders}</span>
+                    <div className="col-span-3 flex items-center justify-end gap-1.5">
+                      <TrendingUp className="h-3 w-3 text-chart-2" />
+                      <span className="text-sm font-medium text-chart-2">{plan.performance}%</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground text-center py-4">No plan data available</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>

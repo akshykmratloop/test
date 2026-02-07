@@ -134,3 +134,10 @@ shared/
 - 2026-02-07: Payment Details tab shows summary cards (total paid/pending/transactions) and payment history table
 - 2026-02-07: Agent Comments tab with comment input placeholder for support ticket logging
 - 2026-02-07: GET /api/customers/:id endpoint with role-based access control (customer/partner/admin scoping)
+- 2026-02-07: Dashboard: Added Active Subscriptions, Conversion Rate, Open Orders (with sparkline), Blocked Orders (with sparkline) KPI cards
+- 2026-02-07: Dashboard: Added "My Recent Activity" timeline feed with real payment, KYC, and customer registration events
+- 2026-02-07: Dashboard: Added "Top 5 Selling Plans" table with plan name, type, revenue, orders, and performance %
+- 2026-02-07: Settings page redesigned with card-based category grid (12 categories: Payment, Billing, Tax, E-SIM, Language & Region, Login & Authentication, Branding, Users and Groups, Integrations, Lines of Business, Customer Journeys, Customer Care)
+- 2026-02-07: Settings page has search bar for filtering categories, clickable cards navigate to sub-pages or inline detail sections
+- 2026-02-07: Added Integrations page (/integrations) with categorized integration cards (Payment Processor, Channel Communication, Address Validation, Workflow Automation, Analytics)
+- 2026-02-07: Integrations include PayFast, Stripe, PayPal, Sandbox, Commbox, Google Address Validation, Zapier, Google Analytics with Activate/Manage toggle
