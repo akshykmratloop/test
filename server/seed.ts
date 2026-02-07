@@ -1,0 +1,158 @@
+import { storage } from "./storage";
+import { scrypt, randomBytes } from "crypto";
+import { promisify } from "util";
+
+const scryptAsync = promisify(scrypt);
+
+async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString("hex");
+  const buf = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${buf.toString("hex")}.${salt}`;
+}
+
+export async function seedDatabase() {
+  const existingAdmin = await storage.getUserByUsername("admin");
+  if (existingAdmin) return;
+
+  console.log("Seeding database...");
+
+  // Countries
+  const countriesData = [
+    { code: "GB", name: "United Kingdom", currency: "GBP", currencySymbol: "\u00a3", taxRate: "20", taxEngine: "xero", isActive: true },
+    { code: "AU", name: "Australia", currency: "AUD", currencySymbol: "A$", taxRate: "10", taxEngine: "xero", isActive: true },
+    { code: "US", name: "United States", currency: "USD", currencySymbol: "$", taxRate: "0", taxEngine: "ceratax", isActive: true },
+    { code: "IN", name: "India", currency: "INR", currencySymbol: "\u20b9", taxRate: "18", taxEngine: null, isActive: true },
+  ];
+  for (const c of countriesData) await storage.createCountry(c);
+
+  // Plans
+  const plansData = [
+    { name: "Starter", description: "Perfect for light users", monthlyPrice: "9.99", dataLimitMb: 2048, voiceMinutes: 100, smsLimit: 100, intlMinutes: 10, dataRatePerMb: "0.01", voiceRatePerMin: "0.03", smsRate: "0.02", intlRatePerMin: "0.20", costPerUser: "4.00", countryCode: "GB", currency: "GBP", isActive: true },
+    { name: "Essential", description: "Great value for everyday use", monthlyPrice: "19.99", dataLimitMb: 10240, voiceMinutes: 500, smsLimit: 500, intlMinutes: 50, dataRatePerMb: "0.008", voiceRatePerMin: "0.02", smsRate: "0.015", intlRatePerMin: "0.15", costPerUser: "8.00", countryCode: "GB", currency: "GBP", isActive: true },
+    { name: "Premium", description: "Unlimited power for heavy users", monthlyPrice: "34.99", dataLimitMb: 51200, voiceMinutes: 2000, smsLimit: 2000, intlMinutes: 200, dataRatePerMb: "0.005", voiceRatePerMin: "0.015", smsRate: "0.01", intlRatePerMin: "0.10", costPerUser: "15.00", countryCode: "GB", currency: "GBP", isActive: true },
+  ];
+  const createdPlans = [];
+  for (const p of plansData) createdPlans.push(await storage.createPlan(p));
+
+  // Admin
+  const admin = await storage.createUser({
+    username: "admin", email: "admin@mvno.com", password: await hashPassword("admin123"),
+    firstName: "System", lastName: "Admin", role: "admin", isActive: true, countryCode: "GB", currency: "GBP",
+  });
+
+  // Partners
+  const partner1User = await storage.createUser({
+    username: "techconnect", email: "contact@techconnect.co.uk", password: await hashPassword("partner123"),
+    firstName: "TechConnect", lastName: "Ltd", role: "partner", isActive: true, countryCode: "GB", currency: "GBP",
+  });
+  const partner1 = await storage.createPartner({
+    userId: partner1User.id, companyName: "TechConnect Ltd", contactEmail: "contact@techconnect.co.uk",
+    contactPhone: "+44 20 7946 0958", commissionRate: "12", commissionType: "percentage", tier: "gold",
+    isActive: true, countryCode: "GB",
+  });
+
+  const partner2User = await storage.createUser({
+    username: "mobilehub", email: "info@mobilehub.com.au", password: await hashPassword("partner123"),
+    firstName: "MobileHub", lastName: "AU", role: "partner", isActive: true, countryCode: "AU", currency: "AUD",
+  });
+  const partner2 = await storage.createPartner({
+    userId: partner2User.id, companyName: "MobileHub Australia", contactEmail: "info@mobilehub.com.au",
+    contactPhone: "+61 2 8765 4321", commissionRate: "15", commissionType: "percentage", tier: "platinum",
+    isActive: true, countryCode: "AU",
+  });
+
+  // Customers
+  const customersData = [
+    { username: "james_smith", email: "james.smith@email.com", firstName: "James", lastName: "Smith", phone: "+44 7700 900123", countryCode: "GB", currency: "GBP", partnerId: partner1.id },
+    { username: "emma_wilson", email: "emma.wilson@email.com", firstName: "Emma", lastName: "Wilson", phone: "+44 7700 900456", countryCode: "GB", currency: "GBP", partnerId: partner1.id },
+    { username: "sarah_jones", email: "sarah.jones@email.com", firstName: "Sarah", lastName: "Jones", phone: "+44 7700 900789", countryCode: "GB", currency: "GBP", partnerId: null },
+    { username: "liam_brown", email: "liam.brown@email.com.au", firstName: "Liam", lastName: "Brown", phone: "+61 4 1234 5678", countryCode: "AU", currency: "AUD", partnerId: partner2.id },
+    { username: "olivia_taylor", email: "olivia.taylor@email.com", firstName: "Olivia", lastName: "Taylor", phone: "+44 7700 900234", countryCode: "GB", currency: "GBP", partnerId: partner1.id },
+  ];
+
+  const createdCustomers = [];
+  for (const c of customersData) {
+    const customer = await storage.createUser({
+      ...c, password: await hashPassword("customer123"), role: "customer", isActive: true,
+    });
+    createdCustomers.push(customer);
+  }
+
+  // KYC
+  const kycData = [
+    { userId: createdCustomers[0].id, status: "verified" as const, documentType: "passport", documentNumber: "GB12345678", addressLine1: "10 Downing Street", city: "London", postalCode: "SW1A 2AA", country: "GB", dateOfBirth: "1985-06-15" },
+    { userId: createdCustomers[1].id, status: "verified" as const, documentType: "driving_license", documentNumber: "WILSO806156EM9QP", addressLine1: "42 Baker Street", city: "London", postalCode: "NW1 6XE", country: "GB", dateOfBirth: "1990-03-22" },
+    { userId: createdCustomers[2].id, status: "submitted" as const, documentType: "passport", documentNumber: "GB98765432", addressLine1: "15 Oxford Street", city: "Manchester", postalCode: "M1 5AN", country: "GB", dateOfBirth: "1988-11-08" },
+    { userId: createdCustomers[3].id, status: "verified" as const, documentType: "passport", documentNumber: "AU56789012", addressLine1: "123 Collins Street", city: "Melbourne", postalCode: "3000", country: "AU", dateOfBirth: "1992-01-30" },
+    { userId: createdCustomers[4].id, status: "pending" as const, documentType: null, documentNumber: null, addressLine1: null, city: null, postalCode: null, country: "GB", dateOfBirth: null },
+  ];
+  for (const k of kycData) await storage.createKyc(k);
+
+  // Subscriptions
+  const subsData = [
+    { userId: createdCustomers[0].id, planId: createdPlans[2].id, simNumber: "8944200000001234", simStatus: "active" as const, isActive: true },
+    { userId: createdCustomers[1].id, planId: createdPlans[1].id, simNumber: "8944200000005678", simStatus: "active" as const, isActive: true },
+    { userId: createdCustomers[2].id, planId: createdPlans[0].id, simNumber: "8944200000009012", simStatus: "active" as const, isActive: true },
+    { userId: createdCustomers[3].id, planId: createdPlans[2].id, simNumber: "8944200000003456", simStatus: "active" as const, isActive: true },
+    { userId: createdCustomers[4].id, planId: createdPlans[1].id, simNumber: null, simStatus: "inactive" as const, isActive: true },
+  ];
+  for (const s of subsData) await storage.createSubscription(s);
+
+  // Usage records (past 7 days)
+  for (const customer of createdCustomers) {
+    for (let d = 0; d < 7; d++) {
+      const date = new Date();
+      date.setDate(date.getDate() - d);
+      const dataMb = (Math.random() * 200 + 50).toFixed(2);
+      const voiceMin = (Math.random() * 30 + 5).toFixed(2);
+      const smsCount = Math.floor(Math.random() * 15 + 2);
+      const intlMin = (Math.random() * 5).toFixed(2);
+      const sub = subsData.find((s) => s.userId === customer.id);
+      const plan = sub ? createdPlans.find((p) => p.id === sub.planId) : createdPlans[0];
+      const dataCost = (Number(dataMb) * Number(plan!.dataRatePerMb)).toFixed(4);
+      const voiceCost = (Number(voiceMin) * Number(plan!.voiceRatePerMin)).toFixed(4);
+      const smsCost = (smsCount * Number(plan!.smsRate)).toFixed(4);
+      const intlCost = (Number(intlMin) * Number(plan!.intlRatePerMin)).toFixed(4);
+      const totalCost = (Number(dataCost) + Number(voiceCost) + Number(smsCost) + Number(intlCost)).toFixed(4);
+      await storage.createUsageRecord({
+        userId: customer.id,
+        subscriptionId: sub ? subsData.indexOf(sub).toString() : "0",
+        date,
+        dataMb, voiceMinutes: voiceMin, smsCount, intlMinutes: intlMin,
+        dataCost, voiceCost, smsCost, intlCost, totalCost,
+      });
+    }
+  }
+
+  // Payments
+  const paymentData = [
+    { userId: createdCustomers[0].id, amount: "34.99", currency: "GBP", status: "completed" as const, paymentMethod: "card", transactionRef: "TXN-001-2026", description: "Premium Plan - Monthly", dueDate: new Date("2026-01-15"), paidAt: new Date("2026-01-14"), reconciled: true },
+    { userId: createdCustomers[0].id, amount: "34.99", currency: "GBP", status: "completed" as const, paymentMethod: "card", transactionRef: "TXN-002-2026", description: "Premium Plan - Monthly", dueDate: new Date("2026-02-15"), paidAt: new Date("2026-02-13"), reconciled: false },
+    { userId: createdCustomers[1].id, amount: "19.99", currency: "GBP", status: "completed" as const, paymentMethod: "card", transactionRef: "TXN-003-2026", description: "Essential Plan - Monthly", dueDate: new Date("2026-01-20"), paidAt: new Date("2026-01-20"), reconciled: true },
+    { userId: createdCustomers[1].id, amount: "19.99", currency: "GBP", status: "pending" as const, paymentMethod: "card", transactionRef: "TXN-004-2026", description: "Essential Plan - Monthly", dueDate: new Date("2026-02-20"), paidAt: null, reconciled: false },
+    { userId: createdCustomers[2].id, amount: "9.99", currency: "GBP", status: "completed" as const, paymentMethod: "bank_transfer", transactionRef: "TXN-005-2026", description: "Starter Plan - Monthly", dueDate: new Date("2026-01-10"), paidAt: new Date("2026-01-12"), reconciled: true },
+    { userId: createdCustomers[2].id, amount: "9.99", currency: "GBP", status: "failed" as const, paymentMethod: "card", transactionRef: "TXN-006-2026", description: "Starter Plan - Monthly", dueDate: new Date("2026-02-10"), paidAt: null, reconciled: false },
+    { userId: createdCustomers[3].id, amount: "34.99", currency: "AUD", status: "completed" as const, paymentMethod: "card", transactionRef: "TXN-007-2026", description: "Premium Plan - Monthly", dueDate: new Date("2026-01-25"), paidAt: new Date("2026-01-24"), reconciled: false },
+    { userId: createdCustomers[4].id, amount: "19.99", currency: "GBP", status: "pending" as const, paymentMethod: null, transactionRef: null, description: "Essential Plan - Activation", dueDate: new Date("2026-02-28"), paidAt: null, reconciled: false },
+  ];
+  for (const p of paymentData) await storage.createPayment(p);
+
+  // Payment reminders
+  const reminderData = [
+    { paymentId: "", userId: createdCustomers[1].id, reminderType: "email", scheduledDate: new Date("2026-02-17"), status: "scheduled" as const, message: "Your payment of \u00a319.99 is due on 20 Feb. Please ensure payment.", escalationLevel: 1 },
+    { paymentId: "", userId: createdCustomers[1].id, reminderType: "email", scheduledDate: new Date("2026-02-24"), status: "scheduled" as const, message: "Friendly reminder: Your payment is now 4 days overdue.", escalationLevel: 2 },
+    { paymentId: "", userId: createdCustomers[2].id, reminderType: "email", scheduledDate: new Date("2026-02-07"), status: "sent" as const, message: "Payment reminder: \u00a39.99 due on 10 Feb.", escalationLevel: 1, sentAt: new Date("2026-02-07") },
+    { paymentId: "", userId: createdCustomers[2].id, reminderType: "email", scheduledDate: new Date("2026-02-14"), status: "sent" as const, message: "URGENT: Your payment is 4 days overdue.", escalationLevel: 2, sentAt: new Date("2026-02-14") },
+    { paymentId: "", userId: createdCustomers[4].id, reminderType: "email", scheduledDate: new Date("2026-02-25"), status: "scheduled" as const, message: "Welcome! Your activation payment of \u00a319.99 is due.", escalationLevel: 1 },
+  ];
+
+  const allPayments = await storage.getPayments();
+  for (const r of reminderData) {
+    const matchingPayment = allPayments.find((p) => p.userId === r.userId && p.status !== "completed");
+    if (matchingPayment) r.paymentId = matchingPayment.id;
+    else r.paymentId = allPayments[0]?.id || "";
+    await storage.createReminder(r);
+  }
+
+  console.log("Database seeded successfully!");
+}

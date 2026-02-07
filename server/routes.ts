@@ -1,16 +1,585 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
+import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
 import { storage } from "./storage";
+import { pool } from "./db";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { seedDatabase } from "./seed";
+import { scrypt, randomBytes, timingSafeEqual } from "crypto";
+import { promisify } from "util";
+
+const scryptAsync = promisify(scrypt);
+
+async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString("hex");
+  const buf = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${buf.toString("hex")}.${salt}`;
+}
+
+async function comparePasswords(supplied: string, stored: string): Promise<boolean> {
+  const [hashedPart, salt] = stored.split(".");
+  const hashedBuf = Buffer.from(hashedPart, "hex");
+  const suppliedBuf = (await scryptAsync(supplied, salt, 64)) as Buffer;
+  return timingSafeEqual(hashedBuf, suppliedBuf);
+}
+
+function requireAuth(req: Request, res: Response, next: NextFunction) {
+  if (!(req.session as any).userId) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  next();
+}
+
+function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if ((req.session as any).userRole !== "admin") {
+    return res.status(403).json({ message: "Forbidden" });
+  }
+  next();
+}
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  const PgSession = connectPgSimple(session);
+  app.use(
+    session({
+      store: new PgSession({ pool, createTableIfMissing: true }),
+      secret: process.env.SESSION_SECRET || "mvno-platform-secret-key",
+      resave: false,
+      saveUninitialized: false,
+      cookie: { secure: false, maxAge: 24 * 60 * 60 * 1000 },
+    })
+  );
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  registerObjectStorageRoutes(app);
+
+  // Seed database on startup
+  try {
+    await seedDatabase();
+  } catch (err) {
+    console.error("Seed error:", err);
+  }
+
+  // Auth routes
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const { username, email, password, firstName, lastName, phone, role, countryCode } = req.body;
+      const existing = await storage.getUserByUsername(username);
+      if (existing) return res.status(400).json({ message: "Username already taken" });
+      const existingEmail = await storage.getUserByEmail(email);
+      if (existingEmail) return res.status(400).json({ message: "Email already in use" });
+      const hashed = await hashPassword(password);
+      const currencyMap: Record<string, string> = { GB: "GBP", US: "USD", AU: "AUD", IN: "INR" };
+      const user = await storage.createUser({
+        username, email, password: hashed, firstName, lastName,
+        phone: phone || null, role: role || "customer",
+        countryCode: countryCode || "GB", currency: currencyMap[countryCode || "GB"] || "GBP",
+        isActive: true,
+      });
+      (req.session as any).userId = user.id;
+      (req.session as any).userRole = user.role;
+      const { password: _, ...safeUser } = user;
+      res.json(safeUser);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      const user = await storage.getUserByUsername(username);
+      if (!user) return res.status(401).json({ message: "Invalid credentials" });
+      const valid = await comparePasswords(password, user.password);
+      if (!valid) return res.status(401).json({ message: "Invalid credentials" });
+      (req.session as any).userId = user.id;
+      (req.session as any).userRole = user.role;
+      const { password: _, ...safeUser } = user;
+      res.json(safeUser);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy(() => {
+      res.json({ message: "Logged out" });
+    });
+  });
+
+  app.get("/api/auth/me", async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) return res.status(401).json({ message: "Not authenticated" });
+    const user = await storage.getUser(userId);
+    if (!user) return res.status(401).json({ message: "User not found" });
+    const { password: _, ...safeUser } = user;
+    res.json(safeUser);
+  });
+
+  // Dashboard stats
+  app.get("/api/dashboard/stats", requireAuth, async (req, res) => {
+    try {
+      const customers = await storage.getCustomers();
+      const allPayments = await storage.getPayments();
+      const allPlans = await storage.getPlans();
+      const allUsage = await storage.getUsageRecords();
+      const allPartners = await storage.getPartners();
+      const allKyc = await storage.getKycRecords();
+
+      const activeCustomers = customers.filter((c) => c.isActive).length;
+      const completedPayments = allPayments.filter((p) => p.status === "completed");
+      const monthlyRevenue = completedPayments.reduce((s, p) => s + Number(p.amount), 0);
+      const totalUsageCost = allUsage.reduce((s, u) => s + Number(u.totalCost), 0);
+      const activeSims = customers.length;
+      const pendingKyc = allKyc.filter((k) => k.status === "pending" || k.status === "submitted").length;
+      const profitMargin = monthlyRevenue > 0 ? Math.round(((monthlyRevenue - totalUsageCost) / monthlyRevenue) * 100) : 0;
+      const arpu = customers.length > 0 ? monthlyRevenue / customers.length : 0;
+      const unpaidInvoices = allPayments.filter((p) => p.status === "pending").length;
+      const unpaidAmount = allPayments.filter((p) => p.status === "pending").reduce((s, p) => s + Number(p.amount), 0);
+      const reconciledPayments = allPayments.filter((p) => p.reconciled).length;
+      const reconciliationRate = allPayments.length > 0 ? Math.round((reconciledPayments / allPayments.length) * 100) : 100;
+
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
+      const revenueChart = months.map((month, i) => ({
+        month,
+        revenue: Math.round(monthlyRevenue * (0.7 + Math.random() * 0.6)),
+        cost: Math.round(totalUsageCost * (0.7 + Math.random() * 0.6)),
+      }));
+
+      const dailyUsage = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(); d.setDate(d.getDate() - (6 - i));
+        return {
+          day: d.toLocaleDateString("en-GB", { weekday: "short" }),
+          data: Math.round(Math.random() * 500 + 100),
+          voice: Math.round(Math.random() * 120 + 30),
+        };
+      });
+
+      const usageBreakdown = [
+        { name: "Data", value: 45 },
+        { name: "Voice", value: 25 },
+        { name: "SMS", value: 15 },
+        { name: "International", value: 15 },
+      ];
+
+      const paymentStatus = [
+        { name: "Completed", count: completedPayments.length, percentage: allPayments.length > 0 ? Math.round((completedPayments.length / allPayments.length) * 100) : 0 },
+        { name: "Pending", count: unpaidInvoices, percentage: allPayments.length > 0 ? Math.round((unpaidInvoices / allPayments.length) * 100) : 0 },
+        { name: "Failed", count: allPayments.filter((p) => p.status === "failed").length, percentage: allPayments.length > 0 ? Math.round((allPayments.filter((p) => p.status === "failed").length / allPayments.length) * 100) : 0 },
+      ];
+
+      const recentActivity = [
+        { type: "payment", message: "Payment received - " + (completedPayments[0]?.description || "Subscription"), time: "2 min ago" },
+        { type: "kyc", message: "KYC verified for new customer", time: "15 min ago" },
+        { type: "alert", message: "Failed payment detected", time: "1 hour ago" },
+        { type: "activity", message: "New customer registered", time: "3 hours ago" },
+      ];
+
+      res.json({
+        totalCustomers: customers.length, activeCustomers, monthlyRevenue,
+        totalUsageCost, activeSims, pendingKyc, profitMargin, arpu,
+        unpaidInvoices, unpaidAmount, reconciledPayments, totalPayments: allPayments.length,
+        reconciliationRate, currencySymbol: "\u00a3",
+        revenueChart, dailyUsage, usageBreakdown, paymentStatus, recentActivity,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Customers
+  app.get("/api/customers", requireAuth, async (req, res) => {
+    try {
+      const userRole = (req.session as any).userRole;
+      const userId = (req.session as any).userId;
+      let customers;
+      if (userRole === "partner") {
+        const partner = await storage.getPartnerByUserId(userId);
+        customers = partner ? await storage.getCustomersByPartner(partner.id) : [];
+      } else {
+        customers = await storage.getCustomers();
+      }
+      const kycRecordsAll = await storage.getKycRecords();
+      const enriched = customers.map((c) => {
+        const kyc = kycRecordsAll.find((k) => k.userId === c.id);
+        return { ...c, password: undefined, kycStatus: kyc?.status || "pending" };
+      });
+      res.json(enriched);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // KYC
+  app.get("/api/kyc", requireAuth, async (req, res) => {
+    try {
+      const userRole = (req.session as any).userRole;
+      const userId = (req.session as any).userId;
+      let records;
+      if (userRole === "customer") {
+        const kyc = await storage.getKycByUserId(userId);
+        records = kyc ? [kyc] : [];
+      } else {
+        records = await storage.getKycRecords();
+      }
+      const users_list = await storage.getCustomers();
+      const enriched = records.map((k) => {
+        const user = users_list.find((u) => u.id === k.userId);
+        return { ...k, userName: user ? `${user.firstName} ${user.lastName}` : "Unknown" };
+      });
+      res.json(enriched);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/kyc", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const kyc = await storage.createKyc({ ...req.body, userId, status: "submitted" });
+      res.json(kyc);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/kyc/:id", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const { status, rejectionReason } = req.body;
+      const data: any = { status };
+      if (status === "verified") data.verifiedAt = new Date();
+      if (rejectionReason) data.rejectionReason = rejectionReason;
+      const kyc = await storage.updateKyc(req.params.id, data);
+      res.json(kyc);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Plans
+  app.get("/api/plans", async (req, res) => {
+    try {
+      const allPlans = await storage.getPlans();
+      res.json(allPlans);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Subscriptions
+  app.get("/api/subscriptions/my", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const sub = await storage.getSubscriptionByUser(userId);
+      if (!sub) return res.json(null);
+      const plan = await storage.getPlan(sub.planId);
+      res.json({ ...sub, planName: plan?.name, monthlyPrice: plan?.monthlyPrice, currency: plan?.currency });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Usage
+  app.get("/api/usage", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const userRole = (req.session as any).userRole;
+      const period = (req.query.period as string) || "7d";
+      const now = new Date();
+      let from: Date;
+      switch (period) {
+        case "today": from = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
+        case "30d": from = new Date(now.getTime() - 30 * 86400000); break;
+        case "90d": from = new Date(now.getTime() - 90 * 86400000); break;
+        default: from = new Date(now.getTime() - 7 * 86400000);
+      }
+      const filters: any = { from, to: now };
+      if (userRole === "customer") filters.userId = userId;
+      const records = await storage.getUsageRecords(filters);
+      const summary = {
+        dataMb: records.reduce((s, r) => s + Number(r.dataMb), 0),
+        voiceMinutes: records.reduce((s, r) => s + Number(r.voiceMinutes), 0),
+        smsCount: records.reduce((s, r) => s + r.smsCount, 0),
+        intlMinutes: records.reduce((s, r) => s + Number(r.intlMinutes), 0),
+      };
+      const costBreakdown = {
+        dataCost: records.reduce((s, r) => s + Number(r.dataCost), 0),
+        voiceCost: records.reduce((s, r) => s + Number(r.voiceCost), 0),
+        smsCost: records.reduce((s, r) => s + Number(r.smsCost), 0),
+        intlCost: records.reduce((s, r) => s + Number(r.intlCost), 0),
+        totalCost: records.reduce((s, r) => s + Number(r.totalCost), 0),
+      };
+
+      const plan = userRole === "customer"
+        ? await (async () => { const sub = await storage.getSubscriptionByUser(userId); return sub ? await storage.getPlan(sub.planId) : null; })()
+        : { dataLimitMb: 50000, voiceMinutes: 5000, smsLimit: 5000, intlMinutes: 1000, currency: "GBP" };
+
+      const dayCount = Math.max(1, Math.ceil((now.getTime() - from.getTime()) / 86400000));
+      const dailyUsage = Array.from({ length: Math.min(dayCount, 14) }, (_, i) => {
+        const d = new Date(from.getTime() + i * 86400000);
+        const dayRecords = records.filter((r) => {
+          const rd = new Date(r.date);
+          return rd.toDateString() === d.toDateString();
+        });
+        return {
+          date: d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+          dataMb: dayRecords.reduce((s, r) => s + Number(r.dataMb), 0),
+          voiceMin: dayRecords.reduce((s, r) => s + Number(r.voiceMinutes), 0),
+          sms: dayRecords.reduce((s, r) => s + r.smsCount, 0),
+        };
+      });
+
+      res.json({ summary, costBreakdown, plan, dailyUsage });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/usage/history", requireAuth, async (req, res) => {
+    try {
+      const records = await storage.getUsageRecords();
+      const customers = await storage.getCustomers();
+      const enriched = records.slice(0, 50).map((r) => {
+        const user = customers.find((u) => u.id === r.userId);
+        return { ...r, userName: user ? `${user.firstName} ${user.lastName}` : "Unknown" };
+      });
+      res.json(enriched);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Partners
+  app.get("/api/partners", requireAuth, async (req, res) => {
+    try {
+      const allPartners = await storage.getPartners();
+      const customers = await storage.getCustomers();
+      const enriched = allPartners.map((p) => ({
+        ...p,
+        customerCount: customers.filter((c) => c.partnerId === p.id).length,
+      }));
+      res.json(enriched);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/partners", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const { companyName, contactEmail, contactPhone, commissionRate, tier } = req.body;
+      const partnerUser = await storage.createUser({
+        username: companyName.toLowerCase().replace(/\s+/g, "_") + "_" + Date.now(),
+        email: contactEmail,
+        password: await hashPassword("partner123"),
+        firstName: companyName,
+        lastName: "Partner",
+        role: "partner",
+        isActive: true,
+        countryCode: "GB",
+        currency: "GBP",
+      });
+      const partner = await storage.createPartner({
+        userId: partnerUser.id,
+        companyName, contactEmail,
+        contactPhone: contactPhone || null,
+        commissionRate: commissionRate || "10",
+        commissionType: "percentage",
+        tier: tier || "silver",
+        isActive: true,
+        countryCode: "GB",
+      });
+      res.json(partner);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Payments
+  app.get("/api/payments", requireAuth, async (req, res) => {
+    try {
+      const userRole = (req.session as any).userRole;
+      const userId = (req.session as any).userId;
+      const filters: any = {};
+      if (userRole === "customer") filters.userId = userId;
+      const allPayments = await storage.getPayments(filters);
+      const customers = await storage.getCustomers();
+      const enriched = allPayments.map((p) => {
+        const user = customers.find((u) => u.id === p.userId);
+        return { ...p, userName: user ? `${user.firstName} ${user.lastName}` : "Unknown" };
+      });
+      res.json(enriched);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/payments/unreconciled", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const allPayments = await storage.getPayments({ reconciled: false });
+      const customers = await storage.getCustomers();
+      const enriched = allPayments.map((p) => {
+        const user = customers.find((u) => u.id === p.userId);
+        return { ...p, userName: user ? `${user.firstName} ${user.lastName}` : "Unknown" };
+      });
+      res.json(enriched);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/payments/:id/reconcile", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const { discrepancyNote } = req.body;
+      const payment = await storage.updatePayment(req.params.id, {
+        reconciled: true,
+        reconciledAt: new Date(),
+        discrepancyNote: discrepancyNote || null,
+      });
+      res.json(payment);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Reminders
+  app.get("/api/reminders", requireAuth, async (req, res) => {
+    try {
+      const reminders = await storage.getReminders();
+      const customers = await storage.getCustomers();
+      const allPayments = await storage.getPayments();
+      const enriched = reminders.map((r) => {
+        const user = customers.find((u) => u.id === r.userId);
+        const payment = allPayments.find((p) => p.id === r.paymentId);
+        return { ...r, userName: user ? `${user.firstName} ${user.lastName}` : "Unknown", paymentAmount: payment?.amount || 0 };
+      });
+      res.json(enriched);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/reminders/:id/send", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const reminder = await storage.updateReminder(req.params.id, {
+        status: "sent",
+        sentAt: new Date(),
+      });
+      res.json(reminder);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Commissions
+  app.get("/api/commissions", requireAuth, async (req, res) => {
+    try {
+      const allPartners = await storage.getPartners();
+      const customers = await storage.getCustomers();
+      const allPayments = await storage.getPayments();
+      const allUsage = await storage.getUsageRecords();
+      const allPlans = await storage.getPlans();
+      const allSubs = customers.length > 0 ? await Promise.all(customers.map(async (c) => {
+        const sub = await storage.getSubscriptionByUser(c.id);
+        return sub ? { userId: c.id, sub } : null;
+      })) : [];
+      const subsMap = allSubs.filter(Boolean).reduce((m: any, s: any) => { m[s.userId] = s.sub; return m; }, {});
+
+      let totalCommissions = 0;
+      const perUser: any[] = [];
+
+      for (const customer of customers) {
+        const sub = subsMap[customer.id];
+        const plan = sub ? allPlans.find((p) => p.id === sub.planId) : null;
+        const revenue = plan ? Number(plan.monthlyPrice) : 0;
+        const cost = plan ? Number(plan.costPerUser) : 0;
+        const partner = allPartners.find((p) => p.id === customer.partnerId);
+        const commissionRate = partner ? Number(partner.commissionRate) / 100 : 0;
+        const commission = revenue * commissionRate;
+        totalCommissions += commission;
+        const profit = revenue - cost - commission;
+        perUser.push({
+          userId: customer.id,
+          userName: `${customer.firstName} ${customer.lastName}`,
+          revenue, cost, commission, profit,
+          partnerName: partner?.companyName || "Direct",
+        });
+      }
+
+      const avgCommissionPerUser = customers.length > 0 ? totalCommissions / customers.length : 0;
+      const avgRevenuePerUser = perUser.length > 0 ? perUser.reduce((s, u) => s + u.revenue, 0) / perUser.length : 0;
+      const avgProfitPerUser = perUser.length > 0 ? perUser.reduce((s, u) => s + u.profit, 0) / perUser.length : 0;
+
+      const chartData = allPartners.map((p) => ({
+        partner: p.companyName,
+        commission: perUser.filter((u) => u.partnerName === p.companyName).reduce((s, u) => s + u.commission, 0),
+      }));
+
+      res.json({
+        stats: { totalCommissions, avgCommissionPerUser, avgRevenuePerUser, avgProfitPerUser },
+        perUser: perUser.slice(0, 20),
+        chartData,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Reports
+  app.get("/api/reports", requireAuth, async (req, res) => {
+    try {
+      const customers = await storage.getCustomers();
+      const allPartners = await storage.getPartners();
+      const allPayments = await storage.getPayments();
+      const allPlans = await storage.getPlans();
+      const completedPayments = allPayments.filter((p) => p.status === "completed");
+      const totalRevenue = completedPayments.reduce((s, p) => s + Number(p.amount), 0);
+      const usageRecords_all = await storage.getUsageRecords();
+      const totalCost = usageRecords_all.reduce((s, r) => s + Number(r.totalCost), 0);
+      const netProfit = totalRevenue - totalCost;
+      const margin = totalRevenue > 0 ? Math.round((netProfit / totalRevenue) * 100) : 0;
+
+      const chartData = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"].map((label) => ({
+        label,
+        revenue: Math.round(totalRevenue * (0.6 + Math.random() * 0.8) / 6),
+        cost: Math.round(totalCost * (0.6 + Math.random() * 0.8) / 6),
+        commission: Math.round(totalRevenue * 0.1 * (0.6 + Math.random() * 0.8) / 6),
+      }));
+
+      const details = (req.query.level === "partner" ? allPartners : customers).map((item: any) => ({
+        name: item.companyName || `${item.firstName} ${item.lastName}`,
+        customerCount: item.companyName ? customers.filter((c) => c.partnerId === item.id).length : undefined,
+        revenue: Math.round(totalRevenue / Math.max(customers.length, 1) * (0.5 + Math.random())),
+        cost: Math.round(totalCost / Math.max(customers.length, 1) * (0.5 + Math.random())),
+        commission: Math.round(totalRevenue * 0.1 / Math.max(customers.length, 1)),
+        profit: Math.round((totalRevenue - totalCost) / Math.max(customers.length, 1) * (0.5 + Math.random())),
+        margin: Math.round(margin * (0.8 + Math.random() * 0.4)),
+      })).slice(0, 20);
+
+      res.json({ totalRevenue, totalCost, netProfit, margin, chartData, details });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Countries
+  app.get("/api/countries", async (req, res) => {
+    try {
+      res.json(await storage.getCountries());
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/countries", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const country = await storage.createCountry(req.body);
+      res.json(country);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
 
   return httpServer;
 }

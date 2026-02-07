@@ -1,0 +1,311 @@
+import { useAuth } from "@/lib/auth";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Users, CreditCard, Activity, TrendingUp, TrendingDown,
+  AlertTriangle, CheckCircle2, Clock, Smartphone, BarChart3
+} from "lucide-react";
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, LineChart, Line, Area, AreaChart
+} from "recharts";
+
+const CHART_COLORS = [
+  "hsl(217, 91%, 48%)",
+  "hsl(142, 76%, 36%)",
+  "hsl(262, 83%, 48%)",
+  "hsl(32, 98%, 48%)",
+  "hsl(340, 82%, 52%)",
+];
+
+function StatCard({ title, value, subtitle, icon: Icon, trend, trendValue }: {
+  title: string; value: string; subtitle?: string;
+  icon: any; trend?: "up" | "down"; trendValue?: string;
+}) {
+  return (
+    <Card>
+      <CardContent className="p-5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{title}</span>
+            <span className="text-2xl font-bold text-foreground">{value}</span>
+            {subtitle && <span className="text-xs text-muted-foreground">{subtitle}</span>}
+          </div>
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10">
+              <Icon className="h-4 w-4 text-primary" />
+            </div>
+            {trend && trendValue && (
+              <div className={`flex items-center gap-1 text-xs font-medium ${trend === "up" ? "text-chart-2" : "text-destructive"}`}>
+                {trend === "up" ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                {trendValue}
+              </div>
+            )}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function DashboardPage() {
+  const { user } = useAuth();
+  const { data: stats, isLoading } = useQuery<any>({
+    queryKey: ["/api/dashboard/stats"],
+  });
+
+  if (isLoading) {
+    return (
+      <div className="p-6 space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <Card key={i}><CardContent className="p-5"><Skeleton className="h-20 w-full" /></CardContent></Card>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {[1, 2].map((i) => (
+            <Card key={i}><CardContent className="p-5"><Skeleton className="h-64 w-full" /></CardContent></Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const revenueData = stats?.revenueChart || [];
+  const usageBreakdown = stats?.usageBreakdown || [];
+  const paymentStatusData = stats?.paymentStatus || [];
+  const dailyUsage = stats?.dailyUsage || [];
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-foreground" data-testid="text-dashboard-title">
+            {user?.role === "admin" ? "Admin Dashboard" : user?.role === "partner" ? "Partner Dashboard" : "My Dashboard"}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Welcome back, {user?.firstName}. Here's your overview.
+          </p>
+        </div>
+        <Badge variant="outline">{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</Badge>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          title="Total Customers"
+          value={stats?.totalCustomers?.toLocaleString() || "0"}
+          subtitle={`${stats?.activeCustomers || 0} active`}
+          icon={Users}
+          trend="up"
+          trendValue="+12%"
+        />
+        <StatCard
+          title="Revenue (MTD)"
+          value={`${stats?.currencySymbol || "\u00a3"}${(stats?.monthlyRevenue || 0).toLocaleString()}`}
+          subtitle="This month"
+          icon={CreditCard}
+          trend="up"
+          trendValue="+8.5%"
+        />
+        <StatCard
+          title="Total Usage Cost"
+          value={`${stats?.currencySymbol || "\u00a3"}${(stats?.totalUsageCost || 0).toLocaleString()}`}
+          subtitle="Network cost"
+          icon={Activity}
+          trend="down"
+          trendValue="-3%"
+        />
+        <StatCard
+          title="Active SIMs"
+          value={stats?.activeSims?.toLocaleString() || "0"}
+          subtitle={`${stats?.pendingKyc || 0} pending KYC`}
+          icon={Smartphone}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <StatCard
+          title="Profit Margin"
+          value={`${stats?.profitMargin || 0}%`}
+          subtitle="Revenue - Cost"
+          icon={TrendingUp}
+          trend="up"
+          trendValue="+2.1%"
+        />
+        <StatCard
+          title="Avg Revenue/User"
+          value={`${stats?.currencySymbol || "\u00a3"}${(stats?.arpu || 0).toFixed(2)}`}
+          subtitle="ARPU"
+          icon={BarChart3}
+        />
+        <StatCard
+          title="Unpaid Invoices"
+          value={stats?.unpaidInvoices?.toLocaleString() || "0"}
+          subtitle={`${stats?.currencySymbol || "\u00a3"}${(stats?.unpaidAmount || 0).toLocaleString()} outstanding`}
+          icon={AlertTriangle}
+        />
+        <StatCard
+          title="Reconciled"
+          value={`${stats?.reconciliationRate || 0}%`}
+          subtitle={`${stats?.reconciledPayments || 0} of ${stats?.totalPayments || 0}`}
+          icon={CheckCircle2}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 p-5">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Revenue vs Cost</h3>
+              <p className="text-xs text-muted-foreground">Monthly comparison</p>
+            </div>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={revenueData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <Tooltip
+                    contentStyle={{
+                      background: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Bar dataKey="revenue" fill={CHART_COLORS[0]} radius={[4, 4, 0, 0]} name="Revenue" />
+                  <Bar dataKey="cost" fill={CHART_COLORS[1]} radius={[4, 4, 0, 0]} name="Cost" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 p-5">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Daily Usage Trend</h3>
+              <p className="text-xs text-muted-foreground">Last 7 days</p>
+            </div>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={dailyUsage}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <Tooltip
+                    contentStyle={{
+                      background: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Area type="monotone" dataKey="data" stroke={CHART_COLORS[0]} fill={CHART_COLORS[0]} fillOpacity={0.1} name="Data (MB)" />
+                  <Area type="monotone" dataKey="voice" stroke={CHART_COLORS[1]} fill={CHART_COLORS[1]} fillOpacity={0.1} name="Voice (min)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <Card>
+          <CardHeader className="p-5 pb-2">
+            <h3 className="text-sm font-semibold text-foreground">Usage Breakdown</h3>
+            <p className="text-xs text-muted-foreground">By category</p>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <div className="h-52">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={usageBreakdown}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={70}
+                    innerRadius={40}
+                    paddingAngle={2}
+                  >
+                    {usageBreakdown.map((_: any, index: number) => (
+                      <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      background: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="flex flex-wrap gap-3 justify-center">
+              {usageBreakdown.map((item: any, i: number) => (
+                <div key={item.name} className="flex items-center gap-1.5">
+                  <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
+                  <span className="text-xs text-muted-foreground">{item.name}</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="p-5 pb-2">
+            <h3 className="text-sm font-semibold text-foreground">Payment Status</h3>
+            <p className="text-xs text-muted-foreground">Current breakdown</p>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <div className="space-y-3 mt-2">
+              {paymentStatusData.map((item: any, i: number) => (
+                <div key={item.name} className="flex items-center gap-3">
+                  <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
+                  <span className="text-sm text-foreground flex-1">{item.name}</span>
+                  <span className="text-sm font-semibold text-foreground">{item.count}</span>
+                  <Badge variant="secondary" className="text-[10px]">{item.percentage}%</Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="p-5 pb-2">
+            <h3 className="text-sm font-semibold text-foreground">Recent Activity</h3>
+            <p className="text-xs text-muted-foreground">Latest events</p>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <div className="space-y-3 mt-2">
+              {(stats?.recentActivity || []).map((item: any, i: number) => (
+                <div key={i} className="flex items-start gap-3">
+                  <div className="mt-0.5">
+                    {item.type === "payment" ? <CreditCard className="h-3.5 w-3.5 text-chart-2" /> :
+                     item.type === "kyc" ? <CheckCircle2 className="h-3.5 w-3.5 text-chart-1" /> :
+                     item.type === "alert" ? <AlertTriangle className="h-3.5 w-3.5 text-chart-4" /> :
+                     <Clock className="h-3.5 w-3.5 text-muted-foreground" />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-foreground truncate">{item.message}</p>
+                    <p className="text-xs text-muted-foreground">{item.time}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
