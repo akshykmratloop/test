@@ -95,3 +95,7 @@ shared/
 - 2026-02-07: External Partner REST API endpoints: GET /api/v1/partner/me, /api/v1/partner/customers, /api/v1/partner/plans (x-api-key auth)
 - 2026-02-07: Added partner branding features: logo upload (via object storage) and color theme picker with preset swatches and hex input
 - 2026-02-07: Partners table shows logo/avatar with brand color, detail dialog has Branding tab as default with logo upload, color picker, preview panel
+- 2026-02-07: Added Affiliate Program page (/affiliates) with partner affiliate links, referral tracking, and performance metrics
+- 2026-02-07: Each partner has a unique affiliate code and shareable link (e.g., /refer/TECHCON1)
+- 2026-02-07: Added affiliate_referrals table tracking clicks, signups, subscriptions, and conversions with revenue attribution
+- 2026-02-07: Affiliate page shows summary metrics (active affiliates, clicks, conversions, revenue), partner link table with copy/regenerate actions, and referral detail dialog
