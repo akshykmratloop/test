@@ -56,7 +56,7 @@ export default function CountryDashboardPage() {
   const { toast } = useToast();
   const countryCode = params?.code?.toUpperCase() || "";
   const [editOpen, setEditOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ taxEngine: "", taxRate: "", currency: "", currencySymbol: "" });
+  const [editForm, setEditForm] = useState({ taxEngine: "", taxRate: "", currency: "", currencySymbol: "", domain: "", brandColor: "" });
 
   const { data: stats, isLoading } = useQuery<any>({
     queryKey: ["/api/dashboard/stats", countryCode],
@@ -160,6 +160,8 @@ export default function CountryDashboardPage() {
                   taxRate: String(countryData.taxRate || "0"),
                   currency: countryData.currency,
                   currencySymbol: countryData.currencySymbol,
+                  domain: countryData.domain || "",
+                  brandColor: countryData.brandColor || "",
                 });
               }
               setEditOpen(true);
@@ -239,7 +241,7 @@ export default function CountryDashboardPage() {
           <h3 className="text-sm font-semibold text-foreground">Country Configuration</h3>
         </CardHeader>
         <CardContent className="p-4 pt-0 space-y-3">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             <div>
               <span className="text-xs text-muted-foreground">Currency</span>
               <p className="text-sm font-medium text-foreground" data-testid="text-config-currency">{country.currency} ({cs})</p>
@@ -251,6 +253,17 @@ export default function CountryDashboardPage() {
             <div>
               <span className="text-xs text-muted-foreground">Tax Rate</span>
               <p className="text-sm font-medium text-foreground" data-testid="text-config-tax-rate">{country.taxRate}%</p>
+            </div>
+            <div>
+              <span className="text-xs text-muted-foreground">Domain</span>
+              <p className="text-sm font-medium text-foreground font-mono" data-testid="text-config-domain">{countryData?.domain || "Not set"}</p>
+            </div>
+            <div>
+              <span className="text-xs text-muted-foreground">QR / Brand Color</span>
+              <div className="flex items-center gap-2">
+                {countryData?.brandColor && <div className="h-4 w-4 rounded-sm border" style={{ backgroundColor: countryData.brandColor }} />}
+                <p className="text-sm font-medium text-foreground font-mono" data-testid="text-config-brand-color">{countryData?.brandColor || "Not set"}</p>
+              </div>
             </div>
             <div>
               <span className="text-xs text-muted-foreground">Status</span>
@@ -374,6 +387,25 @@ export default function CountryDashboardPage() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Domain</Label>
+              <Input value={editForm.domain} onChange={(e) => setEditForm({ ...editForm, domain: e.target.value })} placeholder="e.g. mvno.co.uk" data-testid="input-edit-domain" />
+              <p className="text-xs text-muted-foreground">Country-specific domain used for affiliate and product links</p>
+            </div>
+            <div className="space-y-2">
+              <Label>QR / Brand Color</Label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="color"
+                  value={editForm.brandColor || "#3b82f6"}
+                  onChange={(e) => setEditForm({ ...editForm, brandColor: e.target.value })}
+                  className="h-9 w-12 rounded-md border cursor-pointer"
+                  data-testid="input-edit-brand-color"
+                />
+                <Input value={editForm.brandColor} onChange={(e) => setEditForm({ ...editForm, brandColor: e.target.value })} placeholder="#3b82f6" className="flex-1 font-mono" data-testid="input-edit-brand-color-hex" />
+              </div>
+              <p className="text-xs text-muted-foreground">Universal color used for QR codes and partner branding in this market</p>
             </div>
           </div>
           <DialogFooter>

@@ -17,7 +17,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import {
   Building2, Mail, Phone, MapPin, FileText, Landmark, ScrollText,
-  Copy, QrCode, ExternalLink, Upload, Calendar, Check, Download
+  Copy, QrCode, ExternalLink, Upload, Calendar, Check, Download,
+  Globe, Plane
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { format } from "date-fns";
@@ -61,50 +62,93 @@ function PartnerInfoPanel({ partner }: { partner: Partner }) {
   );
 }
 
-function AffiliateQRSection({ partner }: { partner: Partner }) {
+function CountryAffiliateCard({ country, affiliateCode }: { country: any; affiliateCode: string }) {
   const { toast } = useToast();
-  const referralUrl = `${window.location.origin}/refer/${partner.affiliateCode}`;
   const [copied, setCopied] = useState(false);
+  const referralUrl = country.domain
+    ? `https://${country.domain}/refer/${affiliateCode}`
+    : `${window.location.origin}/refer/${affiliateCode}?country=${country.code}`;
+  const qrColor = country.brandColor || "#3b82f6";
 
   const copyLink = () => {
     navigator.clipboard.writeText(referralUrl);
     setCopied(true);
-    toast({ title: "Link copied", description: "Affiliate link copied to clipboard" });
+    toast({ title: "Link copied", description: `${country.name} affiliate link copied` });
     setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <Card className="p-6">
-      <h3 className="text-base font-semibold mb-4 flex items-center gap-2">
-        <QrCode className="h-5 w-5" /> Affiliate Referral
-      </h3>
-      <div className="flex flex-col items-center gap-4">
-        <div className="bg-white p-4 rounded-md" data-testid="qr-affiliate">
+    <Card className="p-4" data-testid={`affiliate-card-${country.code}`}>
+      <div className="flex items-center gap-2 mb-3">
+        {country.code === "GL" ? (
+          <Plane className="h-4 w-4 text-muted-foreground" />
+        ) : (
+          <Globe className="h-4 w-4 text-muted-foreground" />
+        )}
+        <span className="text-sm font-semibold">{country.name}</span>
+        <Badge variant="secondary" className="text-[10px] font-mono">{country.code}</Badge>
+      </div>
+      <div className="flex flex-col items-center gap-3">
+        <div className="bg-white p-3 rounded-md" data-testid={`qr-${country.code}`}>
           <QRCodeSVG
             value={referralUrl}
-            size={180}
+            size={140}
             level="H"
             includeMargin={false}
-            fgColor={partner.colorTheme || "#3b82f6"}
+            fgColor={qrColor}
           />
         </div>
-        <div className="text-center">
-          <p className="text-xs text-muted-foreground mb-1">Scan to open referral form</p>
-          <Badge variant="outline" data-testid="text-affiliate-code">{partner.affiliateCode}</Badge>
+        <div className="flex items-center gap-1.5">
+          <div className="h-3 w-3 rounded-sm border" style={{ backgroundColor: qrColor }} />
+          <span className="text-[10px] text-muted-foreground font-mono">{qrColor}</span>
         </div>
+        {country.domain && (
+          <p className="text-xs text-muted-foreground font-mono">{country.domain}</p>
+        )}
         <div className="w-full">
-          <Label className="text-xs text-muted-foreground">Referral Link</Label>
-          <div className="flex items-center gap-1 mt-1">
-            <Input value={referralUrl} readOnly className="text-xs" data-testid="input-affiliate-link" />
-            <Button size="icon" variant="outline" onClick={copyLink} data-testid="button-copy-link">
+          <div className="flex items-center gap-1">
+            <Input value={referralUrl} readOnly className="text-[11px] font-mono" data-testid={`input-link-${country.code}`} />
+            <Button size="icon" variant="outline" onClick={copyLink} data-testid={`button-copy-${country.code}`}>
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </Button>
           </div>
         </div>
-        <Button variant="outline" className="w-full" onClick={() => window.open(referralUrl, "_blank")} data-testid="button-open-referral">
-          <ExternalLink className="h-4 w-4 mr-2" /> Open Referral Page
-        </Button>
       </div>
+    </Card>
+  );
+}
+
+function AffiliateQRSection({ partner }: { partner: Partner }) {
+  const { data: countrySummary } = useQuery<any>({
+    queryKey: ["/api/countries/summary"],
+  });
+
+  const activeCountries = countrySummary?.filter((c: any) => c.isActive) || [];
+
+  return (
+    <Card className="p-6">
+      <h3 className="text-base font-semibold mb-2 flex items-center gap-2">
+        <QrCode className="h-5 w-5" /> Affiliate Referral Links
+      </h3>
+      <p className="text-xs text-muted-foreground mb-4">
+        Country-specific QR codes and referral links using each market's domain and brand color
+      </p>
+      <div className="flex items-center gap-2 mb-4">
+        <Badge variant="outline" data-testid="text-affiliate-code">{partner.affiliateCode}</Badge>
+      </div>
+      {activeCountries.length === 0 ? (
+        <p className="text-sm text-muted-foreground py-4">No active countries configured</p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {activeCountries.map((country: any) => (
+            <CountryAffiliateCard
+              key={country.code}
+              country={country}
+              affiliateCode={partner.affiliateCode || ""}
+            />
+          ))}
+        </div>
+      )}
     </Card>
   );
 }

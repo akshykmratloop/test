@@ -18,11 +18,11 @@ export async function seedDatabase() {
 
   // Countries
   const countriesData = [
-    { code: "GB", name: "United Kingdom", currency: "GBP", currencySymbol: "\u00a3", taxRate: "20", taxEngine: "xero", isActive: true, dataRegion: "eu-west-2", dataCenter: "London, UK", complianceFramework: "UK GDPR / Data Protection Act 2018" },
-    { code: "AU", name: "Australia", currency: "AUD", currencySymbol: "A$", taxRate: "10", taxEngine: "xero", isActive: true, dataRegion: "ap-southeast-2", dataCenter: "Sydney, Australia", complianceFramework: "Privacy Act 1988 / Telecommunications Act" },
-    { code: "US", name: "United States", currency: "USD", currencySymbol: "$", taxRate: "0", taxEngine: "ceratax", isActive: true, dataRegion: "us-east-1", dataCenter: "Virginia, USA", complianceFramework: "FCC / CCPA / State Privacy Laws" },
-    { code: "IN", name: "India", currency: "INR", currencySymbol: "\u20b9", taxRate: "18", taxEngine: null, isActive: true, dataRegion: "ap-south-1", dataCenter: "Mumbai, India", complianceFramework: "IT Act 2000 / DPDP Act 2023" },
-    { code: "GL", name: "Global Travel SIM", currency: "USD", currencySymbol: "$", taxRate: "0", taxEngine: "ceratax", isActive: true, dataRegion: "multi-region", dataCenter: "Distributed (Global CDN)", complianceFramework: "GSMA / ITU Roaming Standards" },
+    { code: "GB", name: "United Kingdom", currency: "GBP", currencySymbol: "\u00a3", taxRate: "20", taxEngine: "xero", isActive: true, dataRegion: "eu-west-2", dataCenter: "London, UK", complianceFramework: "UK GDPR / Data Protection Act 2018", domain: "mvno.co.uk", brandColor: "#1e40af" },
+    { code: "AU", name: "Australia", currency: "AUD", currencySymbol: "A$", taxRate: "10", taxEngine: "xero", isActive: true, dataRegion: "ap-southeast-2", dataCenter: "Sydney, Australia", complianceFramework: "Privacy Act 1988 / Telecommunications Act", domain: "mvno.com.au", brandColor: "#047857" },
+    { code: "US", name: "United States", currency: "USD", currencySymbol: "$", taxRate: "0", taxEngine: "ceratax", isActive: true, dataRegion: "us-east-1", dataCenter: "Virginia, USA", complianceFramework: "FCC / CCPA / State Privacy Laws", domain: "mvno.us", brandColor: "#7c3aed" },
+    { code: "IN", name: "India", currency: "INR", currencySymbol: "\u20b9", taxRate: "18", taxEngine: null, isActive: true, dataRegion: "ap-south-1", dataCenter: "Mumbai, India", complianceFramework: "IT Act 2000 / DPDP Act 2023", domain: "mvno.in", brandColor: "#ea580c" },
+    { code: "GL", name: "Global Travel SIM", currency: "USD", currencySymbol: "$", taxRate: "0", taxEngine: "ceratax", isActive: true, dataRegion: "multi-region", dataCenter: "Distributed (Global CDN)", complianceFramework: "GSMA / ITU Roaming Standards", domain: "travel.mvno.com", brandColor: "#0891b2" },
   ];
   for (const c of countriesData) await storage.createCountry(c);
 

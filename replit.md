@@ -106,3 +106,8 @@ shared/
 - 2026-02-07: Added public referral page (/refer/:code) with partner-branded KYC registration form, QR code links to this page
 - 2026-02-07: Partner profile PATCH endpoint uses strict field allowlist to prevent privilege escalation
 - 2026-02-07: Sidebar partner menu renamed "Dashboard" to "My Profile" with Building2 icon
+- 2026-02-07: Added domain and brandColor fields to countries table for country-specific affiliate links
+- 2026-02-07: Country settings dialog (admin) now includes domain and QR/brand color configuration
+- 2026-02-07: Country dashboard config section shows domain and brand color; country launcher cards show domain
+- 2026-02-07: Partner profile affiliate section now shows per-country QR codes grid, each using country's domain for link and country's brandColor for QR styling
+- 2026-02-07: Seeded country domains: mvno.co.uk (GB), mvno.com.au (AU), mvno.us (US), mvno.in (IN), travel.mvno.com (GL)

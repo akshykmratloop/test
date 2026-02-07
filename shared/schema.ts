@@ -273,6 +273,8 @@ export const countries = pgTable("countries", {
   dataRegion: text("data_region"),
   dataCenter: text("data_center"),
   complianceFramework: text("compliance_framework"),
+  domain: text("domain"),
+  brandColor: text("brand_color"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

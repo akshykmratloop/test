@@ -24,6 +24,8 @@ interface CountrySummary {
   dataRegion: string | null;
   dataCenter: string | null;
   complianceFramework: string | null;
+  domain: string | null;
+  brandColor: string | null;
   isActive: boolean;
   customerCount: number;
   partnerCount: number;
@@ -37,7 +39,7 @@ export default function CountriesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState({
     code: "", name: "", currency: "GBP", currencySymbol: "£",
-    taxEngine: "", taxRate: "0",
+    taxEngine: "", taxRate: "0", domain: "", brandColor: "#3b82f6",
   });
 
   const { data: countries, isLoading } = useQuery<CountrySummary[]>({
@@ -52,7 +54,7 @@ export default function CountriesPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/countries/summary"] });
       queryClient.invalidateQueries({ queryKey: ["/api/countries"] });
       setDialogOpen(false);
-      setForm({ code: "", name: "", currency: "GBP", currencySymbol: "£", taxEngine: "", taxRate: "0" });
+      setForm({ code: "", name: "", currency: "GBP", currencySymbol: "£", taxEngine: "", taxRate: "0", domain: "", brandColor: "#3b82f6" });
       toast({ title: "Country added successfully" });
     },
   });
@@ -244,6 +246,23 @@ export default function CountriesPage() {
                 </Select>
               </div>
             </div>
+            <div className="space-y-2">
+              <Label>Domain</Label>
+              <Input value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })} placeholder="e.g. mvno.co.uk" data-testid="input-country-domain" />
+            </div>
+            <div className="space-y-2">
+              <Label>QR / Brand Color</Label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="color"
+                  value={form.brandColor || "#3b82f6"}
+                  onChange={(e) => setForm({ ...form, brandColor: e.target.value })}
+                  className="h-9 w-12 rounded-md border cursor-pointer"
+                  data-testid="input-country-brand-color"
+                />
+                <Input value={form.brandColor} onChange={(e) => setForm({ ...form, brandColor: e.target.value })} placeholder="#3b82f6" className="flex-1 font-mono" data-testid="input-country-brand-color-hex" />
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
@@ -314,6 +333,14 @@ function CountryCard({ country, onConfigure, onToggle }: {
           <div className="flex items-center gap-2">
             <Settings className="h-3 w-3 text-muted-foreground" />
             <span className="text-xs text-muted-foreground">Tax: {country.taxEngine} ({country.taxRate}%)</span>
+          </div>
+        )}
+
+        {country.domain && (
+          <div className="flex items-center gap-2">
+            <Globe className="h-3 w-3 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground font-mono" data-testid={`text-domain-${country.code}`}>{country.domain}</span>
+            {country.brandColor && <div className="h-3 w-3 rounded-sm border ml-auto" style={{ backgroundColor: country.brandColor }} />}
           </div>
         )}
 
