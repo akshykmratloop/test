@@ -12,6 +12,8 @@ export const planTypeEnum = pgEnum("plan_type", ["base", "topup", "roaming"]);
 export const partnerSubRoleEnum = pgEnum("partner_sub_role", ["admin", "billing", "viewer"]);
 export const paymentLinkStatusEnum = pgEnum("payment_link_status", ["active", "paid", "expired", "cancelled"]);
 export const referralStatusEnum = pgEnum("referral_status", ["clicked", "signed_up", "subscribed", "converted"]);
+export const orderStatusEnum = pgEnum("order_status", ["pending", "processing", "completed", "failed", "cancelled"]);
+export const portTypeEnum = pgEnum("port_type", ["new", "port_in", "port_out"]);
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -188,6 +190,8 @@ export const subscriptions = pgTable("subscriptions", {
   planId: varchar("plan_id").notNull(),
   simNumber: text("sim_number"),
   simStatus: simStatusEnum("sim_status").notNull().default("inactive"),
+  orderStatus: orderStatusEnum("order_status").notNull().default("completed"),
+  portType: portTypeEnum("port_type").notNull().default("new"),
   startDate: timestamp("start_date").notNull().defaultNow(),
   endDate: timestamp("end_date"),
   isActive: boolean("is_active").notNull().default(true),

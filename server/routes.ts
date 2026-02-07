@@ -321,6 +321,7 @@ export async function registerRoutes(
         : allKycAll;
 
       const inventory = await storage.getSimInventory(countryFilter);
+      const allSubscriptions = await storage.getSubscriptions();
 
       const allPayments = rawPayments.filter((p) => {
         if (!startDate && !endDate) return true;
@@ -403,6 +404,72 @@ export async function registerRoutes(
         pSIM: { total: psimTotal, allocated: psimAllocated, available: psimTotal - psimAllocated - psimDamaged, damaged: psimDamaged },
       };
 
+      const allPlansUnfiltered = countryFilter ? await storage.getPlans() : allPlans;
+      const planMapFull = new Map(allPlansUnfiltered.map((p) => [p.id, p]));
+
+      const filteredSubs = allSubscriptions.filter((s) => {
+        if (startDate && s.createdAt < startDate) return false;
+        if (endDate && s.createdAt > endDate) return false;
+        return true;
+      });
+
+      const relevantSubs = impersonatedPartnerId
+        ? filteredSubs.filter((s) => customerIds.has(s.userId))
+        : countryFilter
+          ? filteredSubs.filter((s) => {
+              const plan = planMapFull.get(s.planId);
+              return plan?.countryCode === countryFilter;
+            })
+          : filteredSubs;
+
+      const planMap = planMapFull;
+
+      const ordersByPlanType = { base: 0, topup: 0, roaming: 0 };
+      const ordersByValidity: Record<string, number> = {};
+      let portInCount = 0;
+      let portOutCount = 0;
+      let completedOrders = 0;
+      let failedOrders = 0;
+      let pendingOrders = 0;
+      let processingOrders = 0;
+      let cancelledOrders = 0;
+
+      for (const sub of relevantSubs) {
+        const plan = planMap.get(sub.planId);
+        if (plan) {
+          const pt = plan.planType || "base";
+          if (pt in ordersByPlanType) ordersByPlanType[pt as keyof typeof ordersByPlanType]++;
+          const days = plan.validityDays || 30;
+          const mode = days <= 7 ? "Weekly" : days <= 14 ? "Fortnightly" : days <= 30 ? "Monthly" : days <= 90 ? "Quarterly" : days <= 180 ? "Half-Yearly" : "Annual";
+          ordersByValidity[mode] = (ordersByValidity[mode] || 0) + 1;
+        }
+        if (sub.portType === "port_in") portInCount++;
+        if (sub.portType === "port_out") portOutCount++;
+        if (sub.orderStatus === "completed") completedOrders++;
+        if (sub.orderStatus === "failed") failedOrders++;
+        if (sub.orderStatus === "pending") pendingOrders++;
+        if (sub.orderStatus === "processing") processingOrders++;
+        if (sub.orderStatus === "cancelled") cancelledOrders++;
+      }
+
+      const orderAnalytics = {
+        totalOrders: relevantSubs.length,
+        byPlanType: [
+          { name: "Base Plan", count: ordersByPlanType.base },
+          { name: "Top Up", count: ordersByPlanType.topup },
+          { name: "Roaming", count: ordersByPlanType.roaming },
+        ],
+        byValidity: Object.entries(ordersByValidity).map(([name, count]) => ({ name, count })),
+        porting: { portIn: portInCount, portOut: portOutCount, newLines: relevantSubs.filter((s) => s.portType === "new").length },
+        byStatus: [
+          { name: "Completed", count: completedOrders },
+          { name: "Processing", count: processingOrders },
+          { name: "Pending", count: pendingOrders },
+          { name: "Failed", count: failedOrders },
+          { name: "Cancelled", count: cancelledOrders },
+        ],
+      };
+
       res.json({
         totalCustomers: customers.length, activeCustomers, monthlyRevenue,
         totalUsageCost, activeSims, pendingKyc, profitMargin, arpu,
@@ -410,7 +477,7 @@ export async function registerRoutes(
         reconciliationRate, currencySymbol, selectedCountry: countryFilter || "all",
         dateFilter: { startDate: startDateStr || null, endDate: endDateStr || null },
         revenueChart, dailyUsage, usageBreakdown, paymentStatus, recentActivity,
-        inventory: inventoryStats,
+        inventory: inventoryStats, orderAnalytics,
       });
     } catch (err: any) {
       res.status(500).json({ message: err.message });

@@ -104,11 +104,16 @@ export async function seedDatabase() {
 
   // Subscriptions
   const subsData = [
-    { userId: createdCustomers[0].id, planId: createdPlans[2].id, simNumber: "8944200000001234", simStatus: "active" as const, isActive: true },
-    { userId: createdCustomers[1].id, planId: createdPlans[1].id, simNumber: "8944200000005678", simStatus: "active" as const, isActive: true },
-    { userId: createdCustomers[2].id, planId: createdPlans[0].id, simNumber: "8944200000009012", simStatus: "active" as const, isActive: true },
-    { userId: createdCustomers[3].id, planId: createdPlans[2].id, simNumber: "8944200000003456", simStatus: "active" as const, isActive: true },
-    { userId: createdCustomers[4].id, planId: createdPlans[1].id, simNumber: null, simStatus: "inactive" as const, isActive: true },
+    { userId: createdCustomers[0].id, planId: createdPlans[2].id, simNumber: "8944200000001234", simStatus: "active" as const, orderStatus: "completed" as const, portType: "port_in" as const, isActive: true },
+    { userId: createdCustomers[1].id, planId: createdPlans[1].id, simNumber: "8944200000005678", simStatus: "active" as const, orderStatus: "completed" as const, portType: "new" as const, isActive: true },
+    { userId: createdCustomers[2].id, planId: createdPlans[0].id, simNumber: "8944200000009012", simStatus: "active" as const, orderStatus: "completed" as const, portType: "port_in" as const, isActive: true },
+    { userId: createdCustomers[3].id, planId: createdPlans[2].id, simNumber: "8944200000003456", simStatus: "active" as const, orderStatus: "completed" as const, portType: "new" as const, isActive: true },
+    { userId: createdCustomers[4].id, planId: createdPlans[1].id, simNumber: null, simStatus: "inactive" as const, orderStatus: "pending" as const, portType: "port_in" as const, isActive: true },
+    { userId: createdCustomers[0].id, planId: createdPlans[3].id, simNumber: "8944200000007890", simStatus: "active" as const, orderStatus: "completed" as const, portType: "new" as const, isActive: false },
+    { userId: createdCustomers[1].id, planId: createdPlans[4].id, simNumber: null, simStatus: "inactive" as const, orderStatus: "failed" as const, portType: "port_out" as const, isActive: false },
+    { userId: createdCustomers[2].id, planId: createdPlans[5].id, simNumber: "8944200000004321", simStatus: "active" as const, orderStatus: "completed" as const, portType: "new" as const, isActive: true },
+    { userId: createdCustomers[3].id, planId: createdPlans[0].id, simNumber: null, simStatus: "inactive" as const, orderStatus: "cancelled" as const, portType: "port_out" as const, isActive: false },
+    { userId: createdCustomers[4].id, planId: createdPlans[6].id, simNumber: "8944200000008765", simStatus: "active" as const, orderStatus: "processing" as const, portType: "port_in" as const, isActive: true },
   ];
   for (const s of subsData) await storage.createSubscription(s);
 

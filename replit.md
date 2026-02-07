@@ -116,3 +116,6 @@ shared/
 - 2026-02-07: Country settings dialog and add-country dialog include QR Initials text and color inputs
 - 2026-02-07: Country dashboard config section shows QR Initials with preview
 - 2026-02-07: Seeded QR initials: UK (GB), AU (AU), USA (US), IN (IN), Travel (GL) all with white (#ffffff) text color
+- 2026-02-07: Added orderStatus (pending/processing/completed/failed/cancelled) and portType (new/port_in/port_out) fields to subscriptions table
+- 2026-02-07: Dashboard now shows Order Analytics card with: orders by plan type (Base/Top Up/Roaming), by plan mode (Weekly/Monthly/Quarterly/etc.), porting stats (Port-In/Port-Out/New Lines), and order status breakdown
+- 2026-02-07: Order analytics respects dashboard date filters and country/partner scoping

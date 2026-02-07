@@ -43,6 +43,7 @@ export interface IStorage {
 
   getSubscription(id: string): Promise<Subscription | undefined>;
   getSubscriptionByUser(userId: string): Promise<Subscription | undefined>;
+  getSubscriptions(): Promise<Subscription[]>;
   createSubscription(sub: InsertSubscription): Promise<Subscription>;
 
   getUsageRecords(filters?: { userId?: string; from?: Date; to?: Date }): Promise<UsageRecord[]>;
@@ -221,6 +222,10 @@ export class DatabaseStorage implements IStorage {
   async getSubscriptionByUser(userId: string): Promise<Subscription | undefined> {
     const [sub] = await db.select().from(subscriptions).where(and(eq(subscriptions.userId, userId), eq(subscriptions.isActive, true)));
     return sub || undefined;
+  }
+
+  async getSubscriptions(): Promise<Subscription[]> {
+    return db.select().from(subscriptions);
   }
 
   async createSubscription(sub: InsertSubscription): Promise<Subscription> {

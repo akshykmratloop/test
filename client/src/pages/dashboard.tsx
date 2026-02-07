@@ -10,7 +10,7 @@ import { Calendar } from "@/components/ui/calendar";
 import {
   Users, CreditCard, Activity, TrendingUp, TrendingDown,
   AlertTriangle, CheckCircle2, Clock, Smartphone, BarChart3, Globe, CalendarIcon,
-  Shield, Server, Wifi, ScanLine, Package
+  Shield, Server, Wifi, ScanLine, Package, ShoppingCart, ArrowRightLeft, Phone
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -373,6 +373,85 @@ export default function DashboardPage() {
                     <span className="text-xs text-muted-foreground">Damaged: {(stats?.inventory?.pSIM?.damaged || 0).toLocaleString()}</span>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card data-testid="card-order-analytics">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 p-5">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Order Analytics</h3>
+            <p className="text-xs text-muted-foreground">{stats?.orderAnalytics?.totalOrders || 0} total orders</p>
+          </div>
+          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10">
+            <ShoppingCart className="h-4 w-4 text-primary" />
+          </div>
+        </CardHeader>
+        <CardContent className="p-5 pt-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="space-y-3" data-testid="order-by-plan-type">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">By Plan Type</h4>
+              <div className="space-y-2">
+                {(stats?.orderAnalytics?.byPlanType || []).map((item: any, i: number) => (
+                  <div key={item.name} className="flex items-center gap-3">
+                    <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
+                    <span className="text-sm text-foreground flex-1">{item.name}</span>
+                    <span className="text-sm font-semibold text-foreground" data-testid={`text-plan-type-${item.name.toLowerCase().replace(/\s+/g, '-')}`}>{item.count}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3" data-testid="order-by-validity">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">By Plan Mode</h4>
+              <div className="space-y-2">
+                {(stats?.orderAnalytics?.byValidity || []).map((item: any, i: number) => (
+                  <div key={item.name} className="flex items-center gap-3">
+                    <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: CHART_COLORS[(i + 2) % CHART_COLORS.length] }} />
+                    <span className="text-sm text-foreground flex-1">{item.name}</span>
+                    <span className="text-sm font-semibold text-foreground" data-testid={`text-validity-${item.name.toLowerCase()}`}>{item.count}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3" data-testid="order-porting">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Porting</h4>
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <ArrowRightLeft className="h-3.5 w-3.5 text-chart-1" />
+                  <span className="text-sm text-foreground flex-1">Port-In</span>
+                  <span className="text-sm font-semibold text-foreground" data-testid="text-port-in">{stats?.orderAnalytics?.porting?.portIn || 0}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <ArrowRightLeft className="h-3.5 w-3.5 text-chart-4" />
+                  <span className="text-sm text-foreground flex-1">Port-Out</span>
+                  <span className="text-sm font-semibold text-foreground" data-testid="text-port-out">{stats?.orderAnalytics?.porting?.portOut || 0}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Phone className="h-3.5 w-3.5 text-chart-2" />
+                  <span className="text-sm text-foreground flex-1">New Lines</span>
+                  <span className="text-sm font-semibold text-foreground" data-testid="text-new-lines">{stats?.orderAnalytics?.porting?.newLines || 0}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-3" data-testid="order-by-status">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Order Status</h4>
+              <div className="space-y-2">
+                {(stats?.orderAnalytics?.byStatus || []).filter((item: any) => item.count > 0).map((item: any) => {
+                  const statusColor = item.name === "Completed" ? "text-chart-2" : item.name === "Failed" ? "text-destructive" : item.name === "Processing" ? "text-chart-1" : item.name === "Cancelled" ? "text-muted-foreground" : "text-chart-4";
+                  const StatusIcon = item.name === "Completed" ? CheckCircle2 : item.name === "Failed" ? AlertTriangle : Clock;
+                  return (
+                    <div key={item.name} className="flex items-center gap-3">
+                      <StatusIcon className={`h-3.5 w-3.5 ${statusColor}`} />
+                      <span className="text-sm text-foreground flex-1">{item.name}</span>
+                      <span className="text-sm font-semibold text-foreground" data-testid={`text-order-${item.name.toLowerCase()}`}>{item.count}</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
