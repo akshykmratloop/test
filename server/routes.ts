@@ -1473,6 +1473,133 @@ export async function registerRoutes(
     }
   });
 
+  // --- Partner Profile ---
+  app.get("/api/partner/profile", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const userRole = (req.session as any).userRole;
+      const impersonatedPartnerId = (req.session as any).impersonatedPartnerId;
+      let partner;
+      if (impersonatedPartnerId) {
+        partner = await storage.getPartner(impersonatedPartnerId);
+      } else if (userRole === "partner") {
+        partner = await storage.getPartnerByUserId(userId);
+      } else {
+        return res.status(403).json({ message: "Not a partner" });
+      }
+      if (!partner) return res.status(404).json({ message: "Partner not found" });
+      res.json(partner);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/partner/profile", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const userRole = (req.session as any).userRole;
+      const impersonatedPartnerId = (req.session as any).impersonatedPartnerId;
+      let partnerId: string | undefined;
+      if (impersonatedPartnerId) {
+        partnerId = impersonatedPartnerId;
+      } else if (userRole === "partner") {
+        const partner = await storage.getPartnerByUserId(userId);
+        partnerId = partner?.id;
+      }
+      if (!partnerId) return res.status(403).json({ message: "Not a partner" });
+      const allowedFields = [
+        "addressLine1", "addressLine2", "city", "state", "postalCode", "addressCountry",
+        "taxId", "taxRegNo",
+        "bankName", "bankAccountName", "bankAccountNumber", "bankSortCode", "bankSwift", "bankIban",
+        "contractStart", "contractEnd", "contactPhone",
+      ];
+      const sanitized: Record<string, any> = {};
+      for (const key of allowedFields) {
+        if (req.body[key] !== undefined) sanitized[key] = req.body[key];
+      }
+      const updated = await storage.updatePartner(partnerId, sanitized);
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/partner/documents", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const userRole = (req.session as any).userRole;
+      const impersonatedPartnerId = (req.session as any).impersonatedPartnerId;
+      let partnerId: string | undefined;
+      if (impersonatedPartnerId) {
+        partnerId = impersonatedPartnerId;
+      } else if (userRole === "partner") {
+        const partner = await storage.getPartnerByUserId(userId);
+        partnerId = partner?.id;
+      }
+      if (!partnerId) return res.status(403).json({ message: "Not a partner" });
+      const category = req.query.category as string | undefined;
+      const docs = await storage.getPartnerDocuments(partnerId, category);
+      res.json(docs);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/partner/documents", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const userRole = (req.session as any).userRole;
+      const impersonatedPartnerId = (req.session as any).impersonatedPartnerId;
+      let partnerId: string | undefined;
+      if (impersonatedPartnerId) {
+        partnerId = impersonatedPartnerId;
+      } else if (userRole === "partner") {
+        const partner = await storage.getPartnerByUserId(userId);
+        partnerId = partner?.id;
+      }
+      if (!partnerId) return res.status(403).json({ message: "Not a partner" });
+      const doc = await storage.createPartnerDocument({ ...req.body, partnerId, uploadedBy: userId });
+      res.status(201).json(doc);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // --- Public Referral Page ---
+  app.get("/api/refer/:code", async (req, res) => {
+    try {
+      const partner = await storage.getPartnerByAffiliateCode(req.params.code);
+      if (!partner) return res.status(404).json({ message: "Invalid referral code" });
+      res.json({
+        partnerName: partner.companyName,
+        affiliateCode: partner.affiliateCode,
+        logoUrl: partner.logoUrl,
+        colorTheme: partner.colorTheme,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/refer/:code/submit", async (req, res) => {
+    try {
+      const partner = await storage.getPartnerByAffiliateCode(req.params.code);
+      if (!partner) return res.status(404).json({ message: "Invalid referral code" });
+      const { firstName, lastName, email, phone, documentType, documentNumber, dateOfBirth, addressLine1, city, postalCode, country } = req.body;
+      const referral = await storage.createAffiliateReferral({
+        partnerId: partner.id,
+        affiliateCode: partner.affiliateCode!,
+        referredEmail: email || null,
+        status: "signed_up",
+        ipAddress: req.ip || null,
+        userAgent: req.headers["user-agent"] || null,
+      });
+      res.json({ message: "Application submitted successfully", referralId: referral.id });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   // --- Admin Impersonation ---
   app.post("/api/admin/impersonate/:partnerId", requireAuth, requireAdmin, async (req, res) => {
     try {

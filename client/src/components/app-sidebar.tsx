@@ -35,7 +35,7 @@ const adminMenuItems = [
 ];
 
 const partnerMenuItems = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "My Profile", url: "/", icon: Building2 },
   { title: "My Customers", url: "/customers", icon: Users },
   { title: "Commissions", url: "/commissions", icon: HandCoins },
   { title: "Reports", url: "/reports", icon: BarChart3 },

@@ -7,9 +7,10 @@ import {
   type PartnerApiKey, type InsertPartnerApiKey,
   type PartnerSubUser, type InsertPartnerSubUser,
   type PaymentLink, type InsertPaymentLink,
+  type PartnerDocument, type InsertPartnerDocument,
   type AffiliateReferral, type InsertAffiliateReferral,
   users, partners, kycRecords, plans, subscriptions, usageRecords, payments, paymentReminders, countries, simInventory,
-  partnerApiKeys, partnerSubUsers, paymentLinks, affiliateReferrals
+  partnerApiKeys, partnerSubUsers, paymentLinks, partnerDocuments, affiliateReferrals
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gte, lte, desc, sql, ne, isNull, inArray } from "drizzle-orm";
@@ -86,6 +87,9 @@ export interface IStorage {
   getPaymentLinkByToken(token: string): Promise<PaymentLink | undefined>;
   createPaymentLink(link: InsertPaymentLink): Promise<PaymentLink>;
   updatePaymentLink(id: string, data: Partial<PaymentLink>): Promise<PaymentLink>;
+
+  getPartnerDocuments(partnerId: string, category?: string): Promise<PartnerDocument[]>;
+  createPartnerDocument(doc: InsertPartnerDocument): Promise<PartnerDocument>;
 
   getAffiliateReferrals(partnerId?: string): Promise<AffiliateReferral[]>;
   getAffiliateReferralByCode(code: string): Promise<AffiliateReferral[]>;
@@ -401,6 +405,17 @@ export class DatabaseStorage implements IStorage {
   async updatePaymentLink(id: string, data: Partial<PaymentLink>): Promise<PaymentLink> {
     const [l] = await db.update(paymentLinks).set(data).where(eq(paymentLinks.id, id)).returning();
     return l;
+  }
+
+  async getPartnerDocuments(partnerId: string, category?: string): Promise<PartnerDocument[]> {
+    const conditions = [eq(partnerDocuments.partnerId, partnerId)];
+    if (category) conditions.push(eq(partnerDocuments.category, category as any));
+    return db.select().from(partnerDocuments).where(and(...conditions)).orderBy(desc(partnerDocuments.uploadedAt));
+  }
+
+  async createPartnerDocument(doc: InsertPartnerDocument): Promise<PartnerDocument> {
+    const [d] = await db.insert(partnerDocuments).values(doc).returning();
+    return d;
   }
 
   async getAffiliateReferrals(partnerId?: string): Promise<AffiliateReferral[]> {

@@ -56,6 +56,22 @@ export const partners = pgTable("partners", {
   logoUrl: text("logo_url"),
   colorTheme: text("color_theme").default("#3b82f6"),
   affiliateCode: text("affiliate_code").unique(),
+  addressLine1: text("address_line1"),
+  addressLine2: text("address_line2"),
+  city: text("city"),
+  state: text("state"),
+  postalCode: text("postal_code"),
+  addressCountry: text("address_country"),
+  taxId: text("tax_id"),
+  taxRegNo: text("tax_reg_no"),
+  bankName: text("bank_name"),
+  bankAccountName: text("bank_account_name"),
+  bankAccountNumber: text("bank_account_number"),
+  bankSortCode: text("bank_sort_code"),
+  bankSwift: text("bank_swift"),
+  bankIban: text("bank_iban"),
+  contractStart: timestamp("contract_start"),
+  contractEnd: timestamp("contract_end"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -272,6 +288,23 @@ export const simInventory = pgTable("sim_inventory", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const partnerDocCategoryEnum = pgEnum("partner_doc_category", ["tax", "bank", "contract", "other"]);
+
+export const partnerDocuments = pgTable("partner_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  partnerId: varchar("partner_id").notNull(),
+  category: partnerDocCategoryEnum("category").notNull(),
+  fileName: text("file_name").notNull(),
+  fileUrl: text("file_url").notNull(),
+  notes: text("notes"),
+  uploadedBy: varchar("uploaded_by"),
+  uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
+});
+
+export const partnerDocumentsRelations = relations(partnerDocuments, ({ one }) => ({
+  partner: one(partners, { fields: [partnerDocuments.partnerId], references: [partners.id] }),
+}));
+
 export const affiliateReferrals = pgTable("affiliate_referrals", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   partnerId: varchar("partner_id").notNull(),
@@ -294,6 +327,7 @@ export const affiliateReferralsRelations = relations(affiliateReferrals, ({ one 
 
 export const insertAffiliateReferralSchema = createInsertSchema(affiliateReferrals).omit({ id: true, createdAt: true, convertedAt: true });
 
+export const insertPartnerDocumentSchema = createInsertSchema(partnerDocuments).omit({ id: true, uploadedAt: true });
 export const insertSimInventorySchema = createInsertSchema(simInventory).omit({ id: true, createdAt: true, updatedAt: true });
 
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
@@ -351,5 +385,7 @@ export type InsertPartnerSubUser = z.infer<typeof insertPartnerSubUserSchema>;
 export type PartnerSubUser = typeof partnerSubUsers.$inferSelect;
 export type InsertPaymentLink = z.infer<typeof insertPaymentLinkSchema>;
 export type PaymentLink = typeof paymentLinks.$inferSelect;
+export type InsertPartnerDocument = z.infer<typeof insertPartnerDocumentSchema>;
+export type PartnerDocument = typeof partnerDocuments.$inferSelect;
 export type InsertAffiliateReferral = z.infer<typeof insertAffiliateReferralSchema>;
 export type AffiliateReferral = typeof affiliateReferrals.$inferSelect;

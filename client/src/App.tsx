@@ -33,12 +33,23 @@ import SettingsPage from "@/pages/settings";
 import UserManagementPage from "@/pages/user-management";
 import PartnerApiPage from "@/pages/partner-api";
 import AffiliatesPage from "@/pages/affiliates";
+import PartnerProfilePage from "@/pages/partner-profile";
+import ReferralPage from "@/pages/referral";
 import NotFound from "@/pages/not-found";
+
+function PartnerAwareDashboard() {
+  const { user } = useAuth();
+  const isPartner = user?.role === "partner";
+  const isImpersonating = !!(user as any)?.impersonatedPartnerId;
+  if (isPartner || isImpersonating) return <PartnerProfilePage />;
+  return <DashboardPage />;
+}
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={DashboardPage} />
+      <Route path="/" component={PartnerAwareDashboard} />
+      <Route path="/partner-profile" component={PartnerProfilePage} />
       <Route path="/customers" component={CustomersPage} />
       <Route path="/onboarding" component={OnboardingPage} />
       <Route path="/kyc" component={KycPage} />
@@ -117,6 +128,11 @@ function AuthenticatedApp() {
 
 function AppContent() {
   const { user, isLoading } = useAuth();
+  const [location] = useLocation();
+
+  if (location.startsWith("/refer/")) {
+    return <ReferralPage />;
+  }
 
   if (isLoading) {
     return (

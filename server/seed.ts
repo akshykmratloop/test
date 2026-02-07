@@ -55,6 +55,10 @@ export async function seedDatabase() {
     userId: partner1User.id, companyName: "TechConnect Ltd", contactEmail: "contact@techconnect.co.uk",
     contactPhone: "+44 20 7946 0958", commissionRate: "12", commissionType: "percentage", tier: "gold",
     isActive: true, countryCode: "GB", affiliateCode: "TECHCON1",
+    addressLine1: "42 Silicon Way", addressLine2: "Tech Quarter", city: "London", state: "Greater London", postalCode: "EC2A 4NE", addressCountry: "GB",
+    taxId: "GB123456789", taxRegNo: "VAT-2024-TC001",
+    bankName: "Barclays Bank", bankAccountName: "TechConnect Ltd", bankAccountNumber: "12345678", bankSortCode: "20-30-40", bankSwift: "BARCGB22", bankIban: "GB29BARC20304012345678",
+    contractStart: new Date("2024-01-01"), contractEnd: new Date("2026-12-31"),
   });
 
   const partner2User = await storage.createUser({
@@ -65,6 +69,10 @@ export async function seedDatabase() {
     userId: partner2User.id, companyName: "MobileHub Australia", contactEmail: "info@mobilehub.com.au",
     contactPhone: "+61 2 8765 4321", commissionRate: "15", commissionType: "percentage", tier: "platinum",
     isActive: true, countryCode: "AU", affiliateCode: "MOBHUB02",
+    addressLine1: "Level 12, 200 George Street", city: "Sydney", state: "NSW", postalCode: "2000", addressCountry: "AU",
+    taxId: "AU98765432100", taxRegNo: "ABN-98765432100",
+    bankName: "Commonwealth Bank", bankAccountName: "MobileHub Pty Ltd", bankAccountNumber: "87654321", bankSortCode: "062-000", bankSwift: "CTBAAU2S",
+    contractStart: new Date("2024-06-01"), contractEnd: new Date("2027-05-31"),
   });
 
   // Customers

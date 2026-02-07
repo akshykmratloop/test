@@ -100,3 +100,9 @@ shared/
 - 2026-02-07: Added affiliate_referrals table tracking clicks, signups, subscriptions, and conversions with revenue attribution
 - 2026-02-07: Affiliate page shows summary metrics (active affiliates, clicks, conversions, revenue), partner link table with copy/regenerate actions, and referral detail dialog
 - 2026-02-07: Improved Partner Mode (admin impersonation): sidebar now shows partner menu only, header shows partner name, data is fully scoped to the impersonated partner across all endpoints (dashboard, customers, commissions, payments, reports), country filter and data residency banners hidden in partner mode, auto-navigates to partner dashboard on enter/exit
+- 2026-02-07: Added Partner Profile page (/partner-profile or "/" for partners): left panel (name, logo, email, phone), center QR code with affiliate referral link, address section, tabbed details (Tax, Bank, Contract) with editable fields and versioned document upload
+- 2026-02-07: Partners table extended with address fields, tax details (taxId, taxRegNo), bank details (bankName, accountName, accountNumber, sortCode, swift, iban), contract dates (contractStart, contractEnd)
+- 2026-02-07: Added partner_documents table for versioned document uploads with category (tax, bank, contract, other), preserving old documents with date marks
+- 2026-02-07: Added public referral page (/refer/:code) with partner-branded KYC registration form, QR code links to this page
+- 2026-02-07: Partner profile PATCH endpoint uses strict field allowlist to prevent privilege escalation
+- 2026-02-07: Sidebar partner menu renamed "Dashboard" to "My Profile" with Building2 icon
