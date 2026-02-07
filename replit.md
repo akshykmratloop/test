@@ -86,3 +86,4 @@ shared/
 - 2026-02-07: Added SIM Inventory section to dashboard analytics with eSIM and pSIM stock tracking (available, allocated, damaged counts with progress bars)
 - 2026-02-07: Added sim_inventory table for per-country eSIM/pSIM stock management
 - 2026-02-07: Added User Management page (/user-management) with role management, active/inactive toggle, search, and role filter cards
+- 2026-02-07: Made Plans page fully dynamic/editable with CRUD operations, plan type tabs (Base Plan, Top Up, Roaming), create/edit dialog with advanced fields (validity, auto-renew, setup fee, throttle speed, hotspot, carrier network, roaming zones, FUP policy, features), and admin-only management
