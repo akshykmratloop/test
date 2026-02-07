@@ -9,7 +9,7 @@ import { storage } from "./storage";
 import { pool } from "./db";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { seedDatabase, seedSimInventory } from "./seed";
-import { scrypt, randomBytes, timingSafeEqual } from "crypto";
+import { scrypt, randomBytes, timingSafeEqual, createHash } from "crypto";
 import { promisify } from "util";
 
 const scryptAsync = promisify(scrypt);
@@ -259,7 +259,13 @@ export async function registerRoutes(
     const user = await storage.getUser(userId);
     if (!user) return res.status(401).json({ message: "User not found" });
     const { password: _, ...safeUser } = user;
-    res.json(safeUser);
+    const impersonatedPartnerId = (req.session as any).impersonatedPartnerId;
+    const impersonatedPartnerName = (req.session as any).impersonatedPartnerName;
+    res.json({
+      ...safeUser,
+      impersonatedPartnerId: impersonatedPartnerId || null,
+      impersonatedPartnerName: impersonatedPartnerName || null,
+    });
   });
 
   // Dashboard stats
@@ -994,6 +1000,356 @@ export async function registerRoutes(
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }
+  });
+
+  // --- Partner API Key Management ---
+  function generateApiKey(): string {
+    return "mvno_" + randomBytes(32).toString("hex");
+  }
+
+  function hashApiKey(key: string): string {
+    return createHash("sha256").update(key).digest("hex");
+  }
+
+  app.patch("/api/partners/:id", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const { companyName, contactEmail, contactPhone, commissionRate, tier, apiEnabled, webhookUrl } = req.body;
+      const data: any = {};
+      if (companyName !== undefined) data.companyName = companyName;
+      if (contactEmail !== undefined) data.contactEmail = contactEmail;
+      if (contactPhone !== undefined) data.contactPhone = contactPhone;
+      if (commissionRate !== undefined) data.commissionRate = commissionRate;
+      if (tier !== undefined) data.tier = tier;
+      if (apiEnabled !== undefined) data.apiEnabled = apiEnabled;
+      if (webhookUrl !== undefined) data.webhookUrl = webhookUrl;
+      const partner = await storage.updatePartner(req.params.id, data);
+      res.json(partner);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/partners/:id/api-keys", requireAuth, async (req, res) => {
+    try {
+      const keys = await storage.getPartnerApiKeys(req.params.id);
+      res.json(keys.map(k => ({ ...k, keyHash: undefined })));
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/partners/:id/api-keys", requireAuth, async (req, res) => {
+    try {
+      const partner = await storage.getPartner(req.params.id);
+      if (!partner) return res.status(404).json({ message: "Partner not found" });
+      if (!partner.apiEnabled) return res.status(400).json({ message: "API access is not enabled for this partner" });
+
+      const rawKey = generateApiKey();
+      const keyHash = hashApiKey(rawKey);
+      const keyPrefix = rawKey.substring(0, 12);
+      const label = req.body.label || "Default";
+
+      await storage.createPartnerApiKey({ partnerId: req.params.id, keyHash, keyPrefix, label, isActive: true });
+      res.json({ key: rawKey, prefix: keyPrefix, label, message: "Store this key securely. It will not be shown again." });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/partner-api-keys/:id", requireAuth, async (req, res) => {
+    try {
+      const { isActive, label } = req.body;
+      const data: any = {};
+      if (isActive !== undefined) data.isActive = isActive;
+      if (label !== undefined) data.label = label;
+      const key = await storage.updatePartnerApiKey(req.params.id, data);
+      res.json({ ...key, keyHash: undefined });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/partner-api-keys/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deletePartnerApiKey(req.params.id);
+      res.json({ message: "API key deleted" });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // --- Partner API Middleware (for external API calls) ---
+  async function authenticateApiKey(req: Request, res: Response, next: NextFunction) {
+    const authHeader = req.headers["x-api-key"] || req.headers["authorization"];
+    if (!authHeader) return res.status(401).json({ message: "API key required" });
+
+    const apiKey = String(authHeader).replace(/^Bearer\s+/i, "");
+    const keyHash = hashApiKey(apiKey);
+    const keyRecord = await storage.getPartnerApiKeyByHash(keyHash);
+
+    if (!keyRecord || !keyRecord.isActive) {
+      return res.status(401).json({ message: "Invalid or inactive API key" });
+    }
+
+    const partner = await storage.getPartner(keyRecord.partnerId);
+    if (!partner || !partner.apiEnabled || !partner.isActive) {
+      return res.status(403).json({ message: "Partner API access disabled" });
+    }
+
+    await storage.updatePartnerApiKey(keyRecord.id, { lastUsedAt: new Date() });
+    (req as any).partnerId = partner.id;
+    (req as any).partner = partner;
+    next();
+  }
+
+  // --- Partner Sub-User Management ---
+  app.get("/api/partners/:id/sub-users", requireAuth, async (req, res) => {
+    try {
+      const subs = await storage.getPartnerSubUsers(req.params.id);
+      const userDetails = await Promise.all(subs.map(async (s) => {
+        const user = await storage.getUser(s.userId);
+        return { ...s, userName: user ? `${user.firstName} ${user.lastName}` : "Unknown", email: user?.email || "" };
+      }));
+      res.json(userDetails);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/partners/:id/sub-users", requireAuth, async (req, res) => {
+    try {
+      const { email, subRole, firstName, lastName } = req.body;
+      const partner = await storage.getPartner(req.params.id);
+      if (!partner) return res.status(404).json({ message: "Partner not found" });
+
+      let user = await storage.getUserByEmail(email);
+      if (!user) {
+        const username = email.split("@")[0] + "_" + randomBytes(4).toString("hex");
+        user = await storage.createUser({
+          username, email,
+          password: await hashPassword("subuser123"),
+          firstName: firstName || "", lastName: lastName || "",
+          role: "partner", isActive: true,
+          countryCode: partner.countryCode || "GB",
+          currency: "GBP",
+          parentPartnerId: partner.id,
+        });
+      } else {
+        await storage.updateUser(user.id, { parentPartnerId: partner.id });
+      }
+
+      const sub = await storage.createPartnerSubUser({
+        partnerId: req.params.id, userId: user.id, subRole: subRole || "viewer", isActive: true,
+      });
+      res.json({ ...sub, userName: `${user.firstName} ${user.lastName}`, email: user.email });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/partner-sub-users/:id", requireAuth, async (req, res) => {
+    try {
+      const { subRole, isActive } = req.body;
+      const data: any = {};
+      if (subRole !== undefined) data.subRole = subRole;
+      if (isActive !== undefined) data.isActive = isActive;
+      const sub = await storage.updatePartnerSubUser(req.params.id, data);
+      res.json(sub);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/partner-sub-users/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deletePartnerSubUser(req.params.id);
+      res.json({ message: "Sub-user removed" });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // --- Payment Links ---
+  app.get("/api/partners/:id/payment-links", requireAuth, async (req, res) => {
+    try {
+      const links = await storage.getPaymentLinks(req.params.id);
+      res.json(links);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/partners/:id/payment-links", requireAuth, async (req, res) => {
+    try {
+      const { customerId, customerEmail, amount, currency, description, expiresInDays } = req.body;
+      const token = randomBytes(24).toString("hex");
+      const expiresAt = expiresInDays ? new Date(Date.now() + expiresInDays * 86400000) : new Date(Date.now() + 7 * 86400000);
+
+      const link = await storage.createPaymentLink({
+        partnerId: req.params.id,
+        customerId: customerId || null,
+        customerEmail: customerEmail || null,
+        amount: String(amount),
+        currency: currency || "GBP",
+        description: description || null,
+        token,
+        status: "active",
+        expiresAt,
+      });
+      res.json({ ...link, paymentUrl: `/pay/${token}` });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/payment-links/:id", requireAuth, async (req, res) => {
+    try {
+      const { status } = req.body;
+      const link = await storage.updatePaymentLink(req.params.id, { status });
+      res.json(link);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/pay/:token", async (req, res) => {
+    try {
+      const link = await storage.getPaymentLinkByToken(req.params.token);
+      if (!link) return res.status(404).json({ message: "Payment link not found" });
+      if (link.status !== "active") return res.status(400).json({ message: `Payment link is ${link.status}` });
+      if (link.expiresAt && new Date(link.expiresAt) < new Date()) {
+        await storage.updatePaymentLink(link.id, { status: "expired" });
+        return res.status(400).json({ message: "Payment link has expired" });
+      }
+      const partner = await storage.getPartner(link.partnerId);
+      res.json({ ...link, partnerName: partner?.companyName || "Unknown" });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/pay/:token", async (req, res) => {
+    try {
+      const link = await storage.getPaymentLinkByToken(req.params.token);
+      if (!link) return res.status(404).json({ message: "Payment link not found" });
+      if (link.status !== "active") return res.status(400).json({ message: `Payment link is ${link.status}` });
+
+      const payment = await storage.createPayment({
+        userId: link.customerId || (req.session as any).userId || "",
+        amount: link.amount,
+        currency: link.currency,
+        status: "completed",
+        paymentMethod: "payment_link",
+        description: link.description || "Payment via link",
+        transactionRef: `PL-${link.token.substring(0, 8)}`,
+        paidAt: new Date(),
+        paymentLinkId: link.id,
+        paidByPartnerId: null,
+      });
+
+      await storage.updatePaymentLink(link.id, { status: "paid", paidAt: new Date() });
+      res.json(payment);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // --- Partner Pay on Behalf ---
+  app.post("/api/partners/:id/pay-on-behalf", requireAuth, async (req, res) => {
+    try {
+      const { customerId, amount, currency, description } = req.body;
+      const partner = await storage.getPartner(req.params.id);
+      if (!partner) return res.status(404).json({ message: "Partner not found" });
+
+      const payment = await storage.createPayment({
+        userId: customerId,
+        amount: String(amount),
+        currency: currency || "GBP",
+        status: "completed",
+        paymentMethod: "partner_payment",
+        description: description || `Payment by ${partner.companyName}`,
+        transactionRef: `PP-${randomBytes(6).toString("hex")}`,
+        paidAt: new Date(),
+        paidByPartnerId: partner.id,
+        paymentLinkId: null,
+      });
+      res.json(payment);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // --- Admin Impersonation ---
+  app.post("/api/admin/impersonate/:partnerId", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const partner = await storage.getPartner(req.params.partnerId);
+      if (!partner) return res.status(404).json({ message: "Partner not found" });
+      (req.session as any).impersonatedPartnerId = partner.id;
+      (req.session as any).impersonatedPartnerName = partner.companyName;
+      (req.session as any).originalRole = (req.session as any).userRole;
+      res.json({ message: `Now viewing as ${partner.companyName}`, partnerId: partner.id, partnerName: partner.companyName });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/admin/exit-impersonation", requireAuth, async (req, res) => {
+    try {
+      delete (req.session as any).impersonatedPartnerId;
+      delete (req.session as any).impersonatedPartnerName;
+      delete (req.session as any).originalRole;
+      res.json({ message: "Exited partner mode" });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/admin/impersonation-status", requireAuth, async (req, res) => {
+    const impersonatedPartnerId = (req.session as any).impersonatedPartnerId;
+    const impersonatedPartnerName = (req.session as any).impersonatedPartnerName;
+    res.json({
+      isImpersonating: !!impersonatedPartnerId,
+      partnerId: impersonatedPartnerId || null,
+      partnerName: impersonatedPartnerName || null,
+    });
+  });
+
+  // --- External Partner REST API ---
+  app.get("/api/v1/partner/me", async (req, res) => {
+    const apiKey = String(req.headers["x-api-key"] || "");
+    if (!apiKey) return res.status(401).json({ message: "API key required" });
+    const keyHash = hashApiKey(apiKey);
+    const keyRecord = await storage.getPartnerApiKeyByHash(keyHash);
+    if (!keyRecord || !keyRecord.isActive) return res.status(401).json({ message: "Invalid API key" });
+    const partner = await storage.getPartner(keyRecord.partnerId);
+    if (!partner || !partner.apiEnabled) return res.status(403).json({ message: "API access disabled" });
+    await storage.updatePartnerApiKey(keyRecord.id, { lastUsedAt: new Date() });
+    res.json({ id: partner.id, companyName: partner.companyName, tier: partner.tier, isActive: partner.isActive });
+  });
+
+  app.get("/api/v1/partner/customers", async (req, res) => {
+    const apiKey = String(req.headers["x-api-key"] || "");
+    if (!apiKey) return res.status(401).json({ message: "API key required" });
+    const keyHash = hashApiKey(apiKey);
+    const keyRecord = await storage.getPartnerApiKeyByHash(keyHash);
+    if (!keyRecord || !keyRecord.isActive) return res.status(401).json({ message: "Invalid API key" });
+    const partner = await storage.getPartner(keyRecord.partnerId);
+    if (!partner || !partner.apiEnabled) return res.status(403).json({ message: "API access disabled" });
+    await storage.updatePartnerApiKey(keyRecord.id, { lastUsedAt: new Date() });
+    const customers = await storage.getCustomersByPartner(partner.id);
+    res.json(customers.map(c => ({ id: c.id, firstName: c.firstName, lastName: c.lastName, email: c.email, phone: c.phone, isActive: c.isActive })));
+  });
+
+  app.get("/api/v1/partner/plans", async (req, res) => {
+    const apiKey = String(req.headers["x-api-key"] || "");
+    if (!apiKey) return res.status(401).json({ message: "API key required" });
+    const keyHash = hashApiKey(apiKey);
+    const keyRecord = await storage.getPartnerApiKeyByHash(keyHash);
+    if (!keyRecord || !keyRecord.isActive) return res.status(401).json({ message: "Invalid API key" });
+    const partner = await storage.getPartner(keyRecord.partnerId);
+    if (!partner || !partner.apiEnabled) return res.status(403).json({ message: "API access disabled" });
+    const plans = await storage.getPlans(partner.countryCode || undefined);
+    res.json(plans);
   });
 
   return httpServer;

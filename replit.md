@@ -87,3 +87,9 @@ shared/
 - 2026-02-07: Added sim_inventory table for per-country eSIM/pSIM stock management
 - 2026-02-07: Added User Management page (/user-management) with role management, active/inactive toggle, search, and role filter cards
 - 2026-02-07: Made Plans page fully dynamic/editable with CRUD operations, plan type tabs (Base Plan, Top Up, Roaming), create/edit dialog with advanced fields (validity, auto-renew, setup fee, throttle speed, hotspot, carrier network, roaming zones, FUP policy, features), and admin-only management
+- 2026-02-07: Added Partner API system with REST API endpoints, API key management (hashed storage, prefix-based identification), and external partner integration
+- 2026-02-07: Added partner_api_keys, partner_sub_users, payment_links tables; extended partners with apiEnabled/webhookUrl, users with parentPartnerId, payments with paidByPartnerId/paymentLinkId
+- 2026-02-07: Partners page now supports edit dialog, API access toggle, API key generation/revocation, sub-user management (admin/billing/viewer roles), payment link creation, and pay-on-behalf
+- 2026-02-07: Added Partner API documentation page (/partner-api) with endpoint reference, authentication guide, and webhook documentation
+- 2026-02-07: Added admin impersonation (Switch to Partner Mode) with session-based partner view and dismissible banner
+- 2026-02-07: External Partner REST API endpoints: GET /api/v1/partner/me, /api/v1/partner/customers, /api/v1/partner/plans (x-api-key auth)

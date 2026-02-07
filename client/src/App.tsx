@@ -1,6 +1,6 @@
 import { Switch, Route } from "wouter";
-import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "./lib/queryClient";
+import { QueryClientProvider, useMutation } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -9,6 +9,9 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { ThemeProvider } from "@/lib/theme";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { LogOut, Eye } from "lucide-react";
 
 import LoginPage from "@/pages/login";
 import DashboardPage from "@/pages/dashboard";
@@ -27,6 +30,7 @@ import CountryDashboardPage from "@/pages/country-dashboard";
 import OnboardingPage from "@/pages/onboarding";
 import SettingsPage from "@/pages/settings";
 import UserManagementPage from "@/pages/user-management";
+import PartnerApiPage from "@/pages/partner-api";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -47,9 +51,36 @@ function Router() {
       <Route path="/countries" component={CountriesPage} />
       <Route path="/country/:code" component={CountryDashboardPage} />
       <Route path="/user-management" component={UserManagementPage} />
+      <Route path="/partner-api" component={PartnerApiPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route component={NotFound} />
     </Switch>
+  );
+}
+
+function ImpersonationBanner() {
+  const { user, refetchUser } = useAuth();
+
+  const exitMutation = useMutation({
+    mutationFn: async () => { await apiRequest("POST", "/api/admin/exit-impersonation"); },
+    onSuccess: () => {
+      refetchUser();
+    },
+  });
+
+  if (!user?.impersonatedPartnerId) return null;
+
+  return (
+    <div className="bg-chart-1 text-white px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-sm" data-testid="banner-impersonation">
+      <div className="flex items-center gap-2">
+        <Eye className="h-4 w-4" />
+        <span>Viewing as partner: <strong>{user.impersonatedPartnerName}</strong></span>
+        <Badge variant="outline" className="text-[10px] border-white/50 text-white no-default-hover-elevate no-default-active-elevate">Partner Mode</Badge>
+      </div>
+      <Button size="sm" variant="outline" className="border-white/50 text-white" onClick={() => exitMutation.mutate()} data-testid="button-exit-impersonation">
+        <LogOut className="h-3 w-3 mr-1" /> Exit Partner Mode
+      </Button>
+    </div>
   );
 }
 
@@ -64,6 +95,7 @@ function AuthenticatedApp() {
       <div className="flex h-screen w-full">
         <AppSidebar />
         <div className="flex flex-col flex-1 min-w-0">
+          <ImpersonationBanner />
           <header className="flex items-center justify-between gap-2 p-2 border-b bg-background sticky top-0 z-50">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
             <ThemeToggle />

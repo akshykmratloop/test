@@ -4,11 +4,12 @@ import type { User } from "@shared/schema";
 import { apiRequest } from "./queryClient";
 
 interface AuthContextType {
-  user: User | null;
+  user: (User & { impersonatedPartnerId?: string | null; impersonatedPartnerName?: string | null }) | null;
   isLoading: boolean;
   login: (username: string, password: string) => Promise<void>;
   register: (data: any) => Promise<void>;
   logout: () => Promise<void>;
+  refetchUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -55,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, login, register, logout, refetchUser: fetchUser }}>
       {children}
     </AuthContext.Provider>
   );
