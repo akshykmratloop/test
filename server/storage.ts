@@ -3,8 +3,8 @@ import {
   type KycRecord, type InsertKyc, type Plan, type InsertPlan,
   type Subscription, type InsertSubscription, type UsageRecord, type InsertUsage,
   type Payment, type InsertPayment, type PaymentReminder, type InsertReminder,
-  type Country, type InsertCountry,
-  users, partners, kycRecords, plans, subscriptions, usageRecords, payments, paymentReminders, countries
+  type Country, type InsertCountry, type SimInventory, type InsertSimInventory,
+  users, partners, kycRecords, plans, subscriptions, usageRecords, payments, paymentReminders, countries, simInventory
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gte, lte, desc, sql, ne, isNull, inArray } from "drizzle-orm";
@@ -54,6 +54,10 @@ export interface IStorage {
   getCountryByCode(code: string): Promise<Country | undefined>;
   createCountry(country: InsertCountry): Promise<Country>;
   updateCountry(id: string, data: Partial<Country>): Promise<Country>;
+
+  getSimInventory(countryCode?: string): Promise<SimInventory[]>;
+  createSimInventory(inv: InsertSimInventory): Promise<SimInventory>;
+  updateSimInventory(id: string, data: Partial<SimInventory>): Promise<SimInventory>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -256,6 +260,23 @@ export class DatabaseStorage implements IStorage {
   async updateCountry(id: string, data: Partial<Country>): Promise<Country> {
     const [c] = await db.update(countries).set(data).where(eq(countries.id, id)).returning();
     return c;
+  }
+
+  async getSimInventory(countryCode?: string): Promise<SimInventory[]> {
+    if (countryCode) {
+      return db.select().from(simInventory).where(eq(simInventory.countryCode, countryCode));
+    }
+    return db.select().from(simInventory);
+  }
+
+  async createSimInventory(inv: InsertSimInventory): Promise<SimInventory> {
+    const [r] = await db.insert(simInventory).values(inv).returning();
+    return r;
+  }
+
+  async updateSimInventory(id: string, data: Partial<SimInventory>): Promise<SimInventory> {
+    const [r] = await db.update(simInventory).set(data).where(eq(simInventory.id, id)).returning();
+    return r;
   }
 }
 

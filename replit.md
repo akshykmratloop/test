@@ -81,3 +81,6 @@ shared/
 - 2026-02-07: Added Global Travel SIM as a new market (code: GL) with multi-region data residency and GSMA/ITU compliance
 - 2026-02-07: Added 3 travel-specific plans (Travel Lite, Travel Plus, Travel Unlimited) for the Global Travel SIM
 - 2026-02-07: UI shows Plane icon and "Multi-Region" badge for Global Travel SIM across all pages
+- 2026-02-07: Added password visibility toggle (Eye/EyeOff) on login and registration forms
+- 2026-02-07: Added SIM Inventory section to dashboard analytics with eSIM and pSIM stock tracking (available, allocated, damaged counts with progress bars)
+- 2026-02-07: Added sim_inventory table for per-country eSIM/pSIM stock management

@@ -10,7 +10,7 @@ import { Calendar } from "@/components/ui/calendar";
 import {
   Users, CreditCard, Activity, TrendingUp, TrendingDown,
   AlertTriangle, CheckCircle2, Clock, Smartphone, BarChart3, Globe, CalendarIcon,
-  Shield, Server
+  Shield, Server, Wifi, ScanLine, Package
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -301,6 +301,79 @@ export default function DashboardPage() {
           icon={CheckCircle2}
         />
       </div>
+
+      <Card data-testid="card-inventory">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 p-5">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">SIM Inventory</h3>
+            <p className="text-xs text-muted-foreground">Stock availability</p>
+          </div>
+          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10">
+            <Package className="h-4 w-4 text-primary" />
+          </div>
+        </CardHeader>
+        <CardContent className="p-5 pt-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="flex items-start gap-3 p-3 border rounded-md" data-testid="inventory-esim">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-chart-1/10 shrink-0">
+                <Wifi className="h-4 w-4 text-chart-1" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-sm font-semibold text-foreground">eSIM</span>
+                  <Badge variant="secondary" className="text-[10px]">Digital</Badge>
+                </div>
+                <div className="mt-2 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">Available</span>
+                    <span className="text-sm font-bold text-chart-2" data-testid="text-esim-available">{(stats?.inventory?.eSIM?.available || 0).toLocaleString()}</span>
+                  </div>
+                  <div className="w-full bg-muted rounded-sm h-1.5">
+                    <div
+                      className="bg-chart-2 h-1.5 rounded-sm transition-all"
+                      style={{ width: `${stats?.inventory?.eSIM?.total ? Math.round(((stats.inventory.eSIM.available || 0) / stats.inventory.eSIM.total) * 100) : 0}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs text-muted-foreground">Total: {(stats?.inventory?.eSIM?.total || 0).toLocaleString()}</span>
+                    <span className="text-xs text-muted-foreground">Allocated: {(stats?.inventory?.eSIM?.allocated || 0).toLocaleString()}</span>
+                    <span className="text-xs text-muted-foreground">Damaged: {(stats?.inventory?.eSIM?.damaged || 0).toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 p-3 border rounded-md" data-testid="inventory-psim">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-chart-4/10 shrink-0">
+                <ScanLine className="h-4 w-4 text-chart-4" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-sm font-semibold text-foreground">pSIM</span>
+                  <Badge variant="secondary" className="text-[10px]">Physical</Badge>
+                </div>
+                <div className="mt-2 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">Available</span>
+                    <span className="text-sm font-bold text-chart-2" data-testid="text-psim-available">{(stats?.inventory?.pSIM?.available || 0).toLocaleString()}</span>
+                  </div>
+                  <div className="w-full bg-muted rounded-sm h-1.5">
+                    <div
+                      className="bg-chart-2 h-1.5 rounded-sm transition-all"
+                      style={{ width: `${stats?.inventory?.pSIM?.total ? Math.round(((stats.inventory.pSIM.available || 0) / stats.inventory.pSIM.total) * 100) : 0}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs text-muted-foreground">Total: {(stats?.inventory?.pSIM?.total || 0).toLocaleString()}</span>
+                    <span className="text-xs text-muted-foreground">Allocated: {(stats?.inventory?.pSIM?.allocated || 0).toLocaleString()}</span>
+                    <span className="text-xs text-muted-foreground">Damaged: {(stats?.inventory?.pSIM?.damaged || 0).toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {user?.role === "admin" && selectedCountry === "all" && (
         <div className="flex items-center gap-3 p-3 border rounded-md bg-muted/30" data-testid="banner-federated">

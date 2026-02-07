@@ -158,5 +158,27 @@ export async function seedDatabase() {
     await storage.createReminder(r);
   }
 
+  await seedSimInventory();
+
   console.log("Database seeded successfully!");
+}
+
+export async function seedSimInventory() {
+  const existing = await storage.getSimInventory();
+  if (existing.length > 0) return;
+
+  const inventoryData = [
+    { countryCode: "GB", simType: "eSIM", totalStock: 5000, allocated: 1247, damaged: 23 },
+    { countryCode: "GB", simType: "pSIM", totalStock: 3000, allocated: 892, damaged: 45 },
+    { countryCode: "AU", simType: "eSIM", totalStock: 3500, allocated: 834, damaged: 12 },
+    { countryCode: "AU", simType: "pSIM", totalStock: 2000, allocated: 567, damaged: 31 },
+    { countryCode: "US", simType: "eSIM", totalStock: 8000, allocated: 2156, damaged: 38 },
+    { countryCode: "US", simType: "pSIM", totalStock: 4500, allocated: 1423, damaged: 67 },
+    { countryCode: "IN", simType: "eSIM", totalStock: 10000, allocated: 4521, damaged: 89 },
+    { countryCode: "IN", simType: "pSIM", totalStock: 7500, allocated: 3890, damaged: 124 },
+    { countryCode: "GL", simType: "eSIM", totalStock: 15000, allocated: 3782, damaged: 45 },
+    { countryCode: "GL", simType: "pSIM", totalStock: 2000, allocated: 312, damaged: 18 },
+  ];
+  for (const inv of inventoryData) await storage.createSimInventory(inv);
+  console.log("SIM inventory seeded.");
 }

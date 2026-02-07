@@ -191,6 +191,19 @@ export const countries = pgTable("countries", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const simInventory = pgTable("sim_inventory", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  countryCode: text("country_code").notNull(),
+  simType: text("sim_type").notNull(),
+  totalStock: integer("total_stock").notNull().default(0),
+  allocated: integer("allocated").notNull().default(0),
+  damaged: integer("damaged").notNull().default(0),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertSimInventorySchema = createInsertSchema(simInventory).omit({ id: true, createdAt: true, updatedAt: true });
+
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertPartnerSchema = createInsertSchema(partners).omit({ id: true, createdAt: true, totalEarnings: true });
 export const insertKycSchema = createInsertSchema(kycRecords).omit({ id: true, createdAt: true, verifiedAt: true });
@@ -235,3 +248,5 @@ export type InsertReminder = z.infer<typeof insertReminderSchema>;
 export type PaymentReminder = typeof paymentReminders.$inferSelect;
 export type InsertCountry = z.infer<typeof insertCountrySchema>;
 export type Country = typeof countries.$inferSelect;
+export type InsertSimInventory = z.infer<typeof insertSimInventorySchema>;
+export type SimInventory = typeof simInventory.$inferSelect;

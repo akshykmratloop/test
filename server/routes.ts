@@ -8,7 +8,7 @@ import { Strategy as MicrosoftStrategy } from "passport-microsoft";
 import { storage } from "./storage";
 import { pool } from "./db";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
-import { seedDatabase } from "./seed";
+import { seedDatabase, seedSimInventory } from "./seed";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 
@@ -201,6 +201,7 @@ export async function registerRoutes(
   // Seed database on startup
   try {
     await seedDatabase();
+    await seedSimInventory();
   } catch (err) {
     console.error("Seed error:", err);
   }
@@ -285,6 +286,7 @@ export async function registerRoutes(
       const rawUsage = countryFilter ? await storage.getUsageRecordsByCountry(countryFilter) : await storage.getUsageRecords();
       const allPartners = await storage.getPartners(countryFilter);
       const allKyc = await storage.getKycRecords(countryFilter);
+      const inventory = await storage.getSimInventory(countryFilter);
 
       const allPayments = rawPayments.filter((p) => {
         if (!startDate && !endDate) return true;
@@ -353,6 +355,20 @@ export async function registerRoutes(
         { type: "activity", message: "New customer registered", time: "3 hours ago" },
       ];
 
+      const esimRecords = inventory.filter(i => i.simType === "eSIM");
+      const psimRecords = inventory.filter(i => i.simType === "pSIM");
+      const esimTotal = esimRecords.reduce((s, i) => s + i.totalStock, 0);
+      const esimAllocated = esimRecords.reduce((s, i) => s + i.allocated, 0);
+      const esimDamaged = esimRecords.reduce((s, i) => s + i.damaged, 0);
+      const psimTotal = psimRecords.reduce((s, i) => s + i.totalStock, 0);
+      const psimAllocated = psimRecords.reduce((s, i) => s + i.allocated, 0);
+      const psimDamaged = psimRecords.reduce((s, i) => s + i.damaged, 0);
+
+      const inventoryStats = {
+        eSIM: { total: esimTotal, allocated: esimAllocated, available: esimTotal - esimAllocated - esimDamaged, damaged: esimDamaged },
+        pSIM: { total: psimTotal, allocated: psimAllocated, available: psimTotal - psimAllocated - psimDamaged, damaged: psimDamaged },
+      };
+
       res.json({
         totalCustomers: customers.length, activeCustomers, monthlyRevenue,
         totalUsageCost, activeSims, pendingKyc, profitMargin, arpu,
@@ -360,6 +376,7 @@ export async function registerRoutes(
         reconciliationRate, currencySymbol, selectedCountry: countryFilter || "all",
         dateFilter: { startDate: startDateStr || null, endDate: endDateStr || null },
         revenueChart, dailyUsage, usageBreakdown, paymentStatus, recentActivity,
+        inventory: inventoryStats,
       });
     } catch (err: any) {
       res.status(500).json({ message: err.message });
