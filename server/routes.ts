@@ -1013,7 +1013,7 @@ export async function registerRoutes(
 
   app.patch("/api/partners/:id", requireAuth, requireAdmin, async (req, res) => {
     try {
-      const { companyName, contactEmail, contactPhone, commissionRate, tier, apiEnabled, webhookUrl } = req.body;
+      const { companyName, contactEmail, contactPhone, commissionRate, tier, apiEnabled, webhookUrl, logoUrl, colorTheme } = req.body;
       const data: any = {};
       if (companyName !== undefined) data.companyName = companyName;
       if (contactEmail !== undefined) data.contactEmail = contactEmail;
@@ -1022,7 +1022,25 @@ export async function registerRoutes(
       if (tier !== undefined) data.tier = tier;
       if (apiEnabled !== undefined) data.apiEnabled = apiEnabled;
       if (webhookUrl !== undefined) data.webhookUrl = webhookUrl;
+      if (logoUrl !== undefined) data.logoUrl = logoUrl;
+      if (colorTheme !== undefined) data.colorTheme = colorTheme;
       const partner = await storage.updatePartner(req.params.id, data);
+      res.json(partner);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/partners/:id/logo", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const { objectPath } = req.body;
+      if (!objectPath) return res.status(400).json({ message: "objectPath required" });
+      const { ObjectStorageService } = await import("./replit_integrations/object_storage/objectStorage");
+      const objectStorageService = new ObjectStorageService();
+      const normalizedPath = await objectStorageService.trySetObjectEntityAclPolicy(objectPath, {
+        visibility: "public",
+      });
+      const partner = await storage.updatePartner(req.params.id, { logoUrl: normalizedPath });
       res.json(partner);
     } catch (err: any) {
       res.status(500).json({ message: err.message });

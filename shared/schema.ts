@@ -52,6 +52,8 @@ export const partners = pgTable("partners", {
   countryCode: text("country_code").default("GB"),
   apiEnabled: boolean("api_enabled").notNull().default(false),
   webhookUrl: text("webhook_url"),
+  logoUrl: text("logo_url"),
+  colorTheme: text("color_theme").default("#3b82f6"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

@@ -14,9 +14,11 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import {
   Building2, Plus, Users, HandCoins, Pencil, Key, Copy, Trash2,
-  UserPlus, Shield, Eye, Link, CreditCard, LogIn
+  UserPlus, Shield, Eye, Link, CreditCard, LogIn, Upload, Palette, Image
 } from "lucide-react";
 import { useState } from "react";
+import { useUpload } from "@/hooks/use-upload";
+import { ObjectUploader } from "@/components/ObjectUploader";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
@@ -36,7 +38,7 @@ export default function PartnersPage() {
   const [form, setForm] = useState({
     companyName: "", contactEmail: "", contactPhone: "",
     commissionRate: "10", commissionType: "percentage", tier: "silver",
-    apiEnabled: false, webhookUrl: "",
+    apiEnabled: false, webhookUrl: "", colorTheme: "#3b82f6",
   });
 
   const { data: partners, isLoading } = useQuery<any[]>({ queryKey: ["/api/partners"] });
@@ -83,10 +85,14 @@ export default function PartnersPage() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: any }) => {
-      await apiRequest("PATCH", `/api/partners/${id}`, data);
+      const res = await apiRequest("PATCH", `/api/partners/${id}`, data);
+      return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (updatedPartner) => {
       queryClient.invalidateQueries({ queryKey: ["/api/partners"] });
+      if (selectedPartner?.id === updatedPartner.id) {
+        setSelectedPartner(updatedPartner);
+      }
       setEditDialogOpen(false);
       toast({ title: "Partner updated successfully" });
     },
@@ -162,6 +168,22 @@ export default function PartnersPage() {
     },
   });
 
+  const { getUploadParameters } = useUpload();
+
+  const logoUploadMutation = useMutation({
+    mutationFn: async ({ partnerId, objectPath }: { partnerId: string; objectPath: string }) => {
+      const res = await apiRequest("POST", `/api/partners/${partnerId}/logo`, { objectPath });
+      return res.json();
+    },
+    onSuccess: (updatedPartner) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/partners"] });
+      if (selectedPartner?.id === updatedPartner.id) {
+        setSelectedPartner(updatedPartner);
+      }
+      toast({ title: "Logo uploaded successfully" });
+    },
+  });
+
   const impersonateMutation = useMutation({
     mutationFn: async (partnerId: string) => {
       const res = await apiRequest("POST", `/api/admin/impersonate/${partnerId}`);
@@ -191,6 +213,7 @@ export default function PartnersPage() {
       tier: partner.tier || "silver",
       apiEnabled: partner.apiEnabled || false,
       webhookUrl: partner.webhookUrl || "",
+      colorTheme: partner.colorTheme || "#3b82f6",
     });
     setSelectedPartner(partner);
     setEditDialogOpen(true);
@@ -213,7 +236,7 @@ export default function PartnersPage() {
           <h1 className="text-xl font-bold text-foreground" data-testid="text-partners-title">Partner Management</h1>
           <p className="text-sm text-muted-foreground">Manage partner accounts, API access, sub-users, and payments</p>
         </div>
-        <Button onClick={() => { setForm({ companyName: "", contactEmail: "", contactPhone: "", commissionRate: "10", commissionType: "percentage", tier: "silver", apiEnabled: false, webhookUrl: "" }); setCreateDialogOpen(true); }} data-testid="button-add-partner">
+        <Button onClick={() => { setForm({ companyName: "", contactEmail: "", contactPhone: "", commissionRate: "10", commissionType: "percentage", tier: "silver", apiEnabled: false, webhookUrl: "", colorTheme: "#3b82f6" }); setCreateDialogOpen(true); }} data-testid="button-add-partner">
           <Plus className="h-4 w-4 mr-2" /> Add Partner
         </Button>
       </div>
@@ -282,12 +305,23 @@ export default function PartnersPage() {
                     <TableRow key={partner.id} data-testid={`row-partner-${partner.id}`}>
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <Avatar className="h-8 w-8">
-                            <AvatarFallback className="text-xs bg-primary/10 text-primary">
-                              {partner.companyName?.substring(0, 2).toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="text-sm font-medium">{partner.companyName}</span>
+                          {partner.logoUrl ? (
+                            <div className="h-8 w-8 rounded-md border overflow-hidden flex items-center justify-center bg-muted">
+                              <img src={partner.logoUrl} alt="" className="h-full w-full object-contain" />
+                            </div>
+                          ) : (
+                            <Avatar className="h-8 w-8">
+                              <AvatarFallback className="text-xs" style={{ backgroundColor: `${partner.colorTheme || '#3b82f6'}20`, color: partner.colorTheme || '#3b82f6' }}>
+                                {partner.companyName?.substring(0, 2).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                          )}
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium">{partner.companyName}</span>
+                            {partner.colorTheme && (
+                              <div className="h-3 w-3 rounded-full border" style={{ backgroundColor: partner.colorTheme }} />
+                            )}
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell className="text-sm">{partner.contactEmail}</TableCell>
@@ -432,6 +466,71 @@ export default function PartnersPage() {
                 <Input value={form.webhookUrl} onChange={(e) => setForm({ ...form, webhookUrl: e.target.value })} placeholder="https://..." data-testid="input-webhook-url" />
               </div>
             )}
+            <Separator />
+            <div className="space-y-3">
+              <Label className="flex items-center gap-2"><Palette className="h-4 w-4" /> Branding</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">Logo</Label>
+                  <div className="flex items-center gap-3">
+                    {selectedPartner?.logoUrl ? (
+                      <div className="h-10 w-10 rounded-md border overflow-hidden flex items-center justify-center bg-muted">
+                        <img src={selectedPartner.logoUrl} alt="Logo" className="h-full w-full object-contain" />
+                      </div>
+                    ) : (
+                      <div className="h-10 w-10 rounded-md border flex items-center justify-center bg-muted">
+                        <Image className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                    )}
+                    <ObjectUploader
+                      maxNumberOfFiles={1}
+                      maxFileSize={2097152}
+                      onGetUploadParameters={getUploadParameters}
+                      onComplete={(result) => {
+                        const file = result.successful?.[0];
+                        if (file && selectedPartner) {
+                          const objectPath = (file.response?.body as any)?.objectPath || (file as any).uploadURL;
+                          logoUploadMutation.mutate({ partnerId: selectedPartner.id, objectPath });
+                        }
+                      }}
+                      buttonClassName=""
+                    >
+                      <Upload className="h-3 w-3 mr-1" /> Upload Logo
+                    </ObjectUploader>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">Brand Color</Label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={form.colorTheme}
+                      onChange={(e) => setForm({ ...form, colorTheme: e.target.value })}
+                      className="h-9 w-12 rounded-md border cursor-pointer"
+                      data-testid="input-color-theme"
+                    />
+                    <Input
+                      value={form.colorTheme}
+                      onChange={(e) => setForm({ ...form, colorTheme: e.target.value })}
+                      placeholder="#3b82f6"
+                      className="flex-1 font-mono text-sm"
+                      data-testid="input-color-hex"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#06b6d4", "#84cc16"].map((c) => (
+                      <button
+                        key={c}
+                        className="h-6 w-6 rounded-md border cursor-pointer"
+                        style={{ backgroundColor: c }}
+                        onClick={() => setForm({ ...form, colorTheme: c })}
+                        data-testid={`button-preset-color-${c.replace('#', '')}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditDialogOpen(false)}>Cancel</Button>
@@ -450,13 +549,118 @@ export default function PartnersPage() {
             </DialogTitle>
           </DialogHeader>
 
-          <Tabs defaultValue="api-keys" className="w-full">
-            <TabsList className="grid w-full grid-cols-4">
+          <Tabs defaultValue="branding" className="w-full">
+            <TabsList className="grid w-full grid-cols-5">
+              <TabsTrigger value="branding" data-testid="tab-branding"><Palette className="h-3 w-3 mr-1" />Branding</TabsTrigger>
               <TabsTrigger value="api-keys" data-testid="tab-api-keys"><Key className="h-3 w-3 mr-1" />API Keys</TabsTrigger>
               <TabsTrigger value="sub-users" data-testid="tab-sub-users"><Users className="h-3 w-3 mr-1" />Sub-Users</TabsTrigger>
               <TabsTrigger value="payment-links" data-testid="tab-payment-links"><Link className="h-3 w-3 mr-1" />Payment Links</TabsTrigger>
               <TabsTrigger value="pay-on-behalf" data-testid="tab-pay-on-behalf"><CreditCard className="h-3 w-3 mr-1" />Pay on Behalf</TabsTrigger>
             </TabsList>
+
+            <TabsContent value="branding" className="space-y-4 mt-4">
+              <Card>
+                <CardContent className="p-6 space-y-5">
+                  <div className="space-y-3">
+                    <Label className="text-sm font-medium">Partner Logo</Label>
+                    <div className="flex items-center gap-4">
+                      {selectedPartner?.logoUrl ? (
+                        <div className="h-16 w-16 rounded-md border overflow-hidden flex items-center justify-center bg-muted">
+                          <img src={selectedPartner.logoUrl} alt="Partner logo" className="h-full w-full object-contain" data-testid="img-partner-logo" />
+                        </div>
+                      ) : (
+                        <div className="h-16 w-16 rounded-md border flex items-center justify-center bg-muted">
+                          <Image className="h-8 w-8 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="space-y-1">
+                        <ObjectUploader
+                          maxNumberOfFiles={1}
+                          maxFileSize={2097152}
+                          onGetUploadParameters={getUploadParameters}
+                          onComplete={(result) => {
+                            const file = result.successful?.[0];
+                            if (file && selectedPartner) {
+                              const objectPath = (file.response?.body as any)?.objectPath || (file as any).uploadURL;
+                              logoUploadMutation.mutate({ partnerId: selectedPartner.id, objectPath });
+                            }
+                          }}
+                          buttonClassName=""
+                        >
+                          <Upload className="h-3 w-3 mr-1" /> Upload Logo
+                        </ObjectUploader>
+                        <p className="text-xs text-muted-foreground">Max 2MB. PNG, JPG, or SVG recommended.</p>
+                      </div>
+                    </div>
+                  </div>
+                  <Separator />
+                  <div className="space-y-3">
+                    <Label className="text-sm font-medium">Brand Color</Label>
+                    <p className="text-xs text-muted-foreground">Choose a color theme for the partner portal and white-label experience</p>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="color"
+                        value={selectedPartner?.colorTheme || "#3b82f6"}
+                        onChange={(e) => {
+                          if (selectedPartner) {
+                            setSelectedPartner({ ...selectedPartner, colorTheme: e.target.value });
+                          }
+                        }}
+                        className="h-9 w-12 rounded-md border cursor-pointer"
+                        data-testid="input-detail-color-theme"
+                      />
+                      <Input
+                        value={selectedPartner?.colorTheme || "#3b82f6"}
+                        onChange={(e) => {
+                          if (selectedPartner) {
+                            setSelectedPartner({ ...selectedPartner, colorTheme: e.target.value });
+                          }
+                        }}
+                        className="w-32 font-mono text-sm"
+                        data-testid="input-detail-color-hex"
+                      />
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          if (selectedPartner) {
+                            updateMutation.mutate({ id: selectedPartner.id, data: { colorTheme: selectedPartner.colorTheme } });
+                          }
+                        }}
+                        disabled={updateMutation.isPending}
+                        data-testid="button-save-color"
+                      >
+                        Save Color
+                      </Button>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#06b6d4", "#84cc16"].map((c) => (
+                        <button
+                          key={c}
+                          className="h-7 w-7 rounded-md border cursor-pointer"
+                          style={{ backgroundColor: c }}
+                          onClick={() => {
+                            if (selectedPartner) {
+                              setSelectedPartner({ ...selectedPartner, colorTheme: c });
+                            }
+                          }}
+                          data-testid={`button-detail-preset-${c.replace('#', '')}`}
+                        />
+                      ))}
+                    </div>
+                    <div className="mt-3 p-3 rounded-md border" style={{ borderColor: selectedPartner?.colorTheme || "#3b82f6" }}>
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className="h-6 w-6 rounded-md" style={{ backgroundColor: selectedPartner?.colorTheme || "#3b82f6" }} />
+                        <span className="text-sm font-medium">Preview</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="h-2 rounded-full flex-1" style={{ backgroundColor: selectedPartner?.colorTheme || "#3b82f6", opacity: 0.7 }} />
+                        <div className="h-2 rounded-full w-1/3" style={{ backgroundColor: selectedPartner?.colorTheme || "#3b82f6", opacity: 0.4 }} />
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
 
             <TabsContent value="api-keys" className="space-y-4 mt-4">
               {!selectedPartner?.apiEnabled ? (

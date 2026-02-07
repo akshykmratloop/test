@@ -93,3 +93,5 @@ shared/
 - 2026-02-07: Added Partner API documentation page (/partner-api) with endpoint reference, authentication guide, and webhook documentation
 - 2026-02-07: Added admin impersonation (Switch to Partner Mode) with session-based partner view and dismissible banner
 - 2026-02-07: External Partner REST API endpoints: GET /api/v1/partner/me, /api/v1/partner/customers, /api/v1/partner/plans (x-api-key auth)
+- 2026-02-07: Added partner branding features: logo upload (via object storage) and color theme picker with preset swatches and hex input
+- 2026-02-07: Partners table shows logo/avatar with brand color, detail dialog has Branding tab as default with logo upload, color picker, preview panel
