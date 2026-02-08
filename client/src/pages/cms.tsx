@@ -284,166 +284,113 @@ export default function CmsPage() {
           </CardContent>
         </Card>
 
-        {isApp ? (
-          <div className="grid grid-cols-1 xl:grid-cols-[1fr,380px] gap-4">
-            <div className="space-y-4">
-              {editorMode === "visual" ? (
-                <div className="max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
-                  <VisualBlockEditor blocks={blocks} onChange={handleBlocksChange} channel="app" />
-                </div>
-              ) : (
-                <Card>
-                  <CardContent className="p-4">
-                    <Textarea
-                      value={rawJson}
-                      onChange={(e) => setRawJson(e.target.value)}
-                      className="font-mono text-sm min-h-[400px] resize-y"
-                      data-testid="textarea-content-editor"
-                    />
-                  </CardContent>
-                </Card>
-              )}
-              <DeploySection
-                page={selectedPage}
-                deployNote={deployNote}
-                setDeployNote={setDeployNote}
-                deployMutation={deployMutation}
-              />
-              <VersionSection
-                versions={versions}
-                testVersions={testVersions}
-                prodVersions={prodVersions}
-                selectedPage={selectedPage}
-                showVersionDialog={showVersionDialog}
-                setShowVersionDialog={setShowVersionDialog}
-                restoreMutation={restoreMutation}
-              />
-              <div className="flex gap-2 flex-wrap">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-destructive"
-                  onClick={() => {
-                    if (confirm("Are you sure you want to delete this page? All versions will be lost.")) {
-                      deletePageMutation.mutate(selectedPage.id);
-                    }
-                  }}
-                  data-testid="button-delete-page"
-                >
-                  <Trash2 className="w-4 h-4 mr-1" />
-                  Delete Page
-                </Button>
-              </div>
+        {editorMode === "visual" ? (
+          <Card className="overflow-hidden">
+            <div className="h-[calc(100vh-280px)] min-h-[500px]">
+              <VisualBlockEditor blocks={blocks} onChange={handleBlocksChange} channel={isApp ? "app" : "website"} />
             </div>
-            <div className="space-y-4">
-              <div className="sticky top-4 z-10">
-                <p className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
-                  <Smartphone className="w-4 h-4" />App Preview
-                </p>
-                <AppPhonePreview blocks={blocks} />
-              </div>
-            </div>
-          </div>
+          </Card>
         ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            <div className="space-y-4">
-              {editorMode === "visual" ? (
-                <div className="max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
-                  <VisualBlockEditor blocks={blocks} onChange={handleBlocksChange} channel="website" />
-                </div>
-              ) : (
-                <Card>
-                  <CardContent className="p-4">
-                    <Textarea
-                      value={rawJson}
-                      onChange={(e) => setRawJson(e.target.value)}
-                      className="font-mono text-sm min-h-[400px] resize-y"
-                      data-testid="textarea-content-editor"
-                    />
-                  </CardContent>
-                </Card>
-              )}
-              <DeploySection
-                page={selectedPage}
-                deployNote={deployNote}
-                setDeployNote={setDeployNote}
-                deployMutation={deployMutation}
+          <Card>
+            <CardContent className="p-4">
+              <Textarea
+                value={rawJson}
+                onChange={(e) => setRawJson(e.target.value)}
+                className="font-mono text-sm min-h-[400px] resize-y"
+                data-testid="textarea-content-editor"
               />
-              <VersionSection
-                versions={versions}
-                testVersions={testVersions}
-                prodVersions={prodVersions}
-                selectedPage={selectedPage}
-                showVersionDialog={showVersionDialog}
-                setShowVersionDialog={setShowVersionDialog}
-                restoreMutation={restoreMutation}
-              />
-              <div className="flex gap-2 flex-wrap">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-destructive"
-                  onClick={() => {
-                    if (confirm("Are you sure you want to delete this page? All versions will be lost.")) {
-                      deletePageMutation.mutate(selectedPage.id);
-                    }
-                  }}
-                  data-testid="button-delete-page"
-                >
-                  <Trash2 className="w-4 h-4 mr-1" />
-                  Delete Page
-                </Button>
-              </div>
-            </div>
-            <div className="space-y-4">
-              <div className="sticky top-4 z-10">
-                <Card>
-                  <CardContent className="p-3">
-                    <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
-                      <p className="text-sm font-medium flex items-center gap-2">
-                        <Eye className="w-4 h-4" />
-                        Preview
-                      </p>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Tabs value={previewEnv} onValueChange={(v) => setPreviewEnv(v as any)}>
-                          <TabsList>
-                            <TabsTrigger value="draft" data-testid="tab-preview-draft">
-                              <Edit3 className="w-3 h-3 mr-1" />Draft
-                            </TabsTrigger>
-                            <TabsTrigger value="test" disabled={!selectedPage.testContent} data-testid="tab-preview-test">
-                              <TestTube className="w-3 h-3 mr-1" />Test
-                            </TabsTrigger>
-                            <TabsTrigger value="production" disabled={!selectedPage.productionContent} data-testid="tab-preview-production">
-                              <Rocket className="w-3 h-3 mr-1" />Live
-                            </TabsTrigger>
-                          </TabsList>
-                        </Tabs>
-                        <Button variant="outline" size="sm" onClick={handleOpenPreview} data-testid="button-preview-external">
-                          <ExternalLink className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </div>
-                    <div className="border rounded-md overflow-hidden min-h-[400px] max-h-[calc(100vh-340px)] overflow-y-auto" data-testid="preview-panel">
-                      {previewEnv !== "draft" && (
-                        <div className={`p-2 text-xs flex items-center gap-1 ${previewEnv === "test" ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-green-500/10 text-green-700 dark:text-green-400"}`}>
-                          {previewEnv === "test" ? <TestTube className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
-                          {previewEnv === "test" ? "Test Environment Preview" : "Production (Live) Content"}
-                          {previewEnv === "test" && selectedPage.testDeployedAt && <span className="ml-auto">{formatTimeAgo(selectedPage.testDeployedAt)}</span>}
-                          {previewEnv === "production" && selectedPage.productionDeployedAt && <span className="ml-auto">{formatTimeAgo(selectedPage.productionDeployedAt)}</span>}
-                        </div>
-                      )}
-                      {previewEnv === "draft" ? (
-                        <WebsiteBlocksPreview blocks={blocks} />
-                      ) : (
-                        <DeployedPreview page={selectedPage} env={previewEnv} />
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
         )}
+
+        {isApp && editorMode === "visual" && (
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
+                <Smartphone className="w-4 h-4" />App Preview
+              </p>
+              <AppPhonePreview blocks={blocks} />
+            </CardContent>
+          </Card>
+        )}
+
+        {isWebsite && editorMode === "visual" && (
+          <Card>
+            <CardContent className="p-3">
+              <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                <p className="text-sm font-medium flex items-center gap-2">
+                  <Eye className="w-4 h-4" />
+                  Rendered Preview
+                </p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Tabs value={previewEnv} onValueChange={(v) => setPreviewEnv(v as any)}>
+                    <TabsList>
+                      <TabsTrigger value="draft" data-testid="tab-preview-draft">
+                        <Edit3 className="w-3 h-3 mr-1" />Draft
+                      </TabsTrigger>
+                      <TabsTrigger value="test" disabled={!selectedPage.testContent} data-testid="tab-preview-test">
+                        <TestTube className="w-3 h-3 mr-1" />Test
+                      </TabsTrigger>
+                      <TabsTrigger value="production" disabled={!selectedPage.productionContent} data-testid="tab-preview-production">
+                        <Rocket className="w-3 h-3 mr-1" />Live
+                      </TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                  <Button variant="outline" size="sm" onClick={handleOpenPreview} data-testid="button-preview-external">
+                    <ExternalLink className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+              <div className="border rounded-md overflow-hidden min-h-[300px]" data-testid="preview-panel">
+                {previewEnv !== "draft" && (
+                  <div className={`p-2 text-xs flex items-center gap-1 ${previewEnv === "test" ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-green-500/10 text-green-700 dark:text-green-400"}`}>
+                    {previewEnv === "test" ? <TestTube className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
+                    {previewEnv === "test" ? "Test Environment Preview" : "Production (Live) Content"}
+                    {previewEnv === "test" && selectedPage.testDeployedAt && <span className="ml-auto">{formatTimeAgo(selectedPage.testDeployedAt)}</span>}
+                    {previewEnv === "production" && selectedPage.productionDeployedAt && <span className="ml-auto">{formatTimeAgo(selectedPage.productionDeployedAt)}</span>}
+                  </div>
+                )}
+                {previewEnv === "draft" ? (
+                  <WebsiteBlocksPreview blocks={blocks} />
+                ) : (
+                  <DeployedPreview page={selectedPage} env={previewEnv} />
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <DeploySection
+          page={selectedPage}
+          deployNote={deployNote}
+          setDeployNote={setDeployNote}
+          deployMutation={deployMutation}
+        />
+        <VersionSection
+          versions={versions}
+          testVersions={testVersions}
+          prodVersions={prodVersions}
+          selectedPage={selectedPage}
+          showVersionDialog={showVersionDialog}
+          setShowVersionDialog={setShowVersionDialog}
+          restoreMutation={restoreMutation}
+        />
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-destructive"
+            onClick={() => {
+              if (confirm("Are you sure you want to delete this page? All versions will be lost.")) {
+                deletePageMutation.mutate(selectedPage.id);
+              }
+            }}
+            data-testid="button-delete-page"
+          >
+            <Trash2 className="w-4 h-4 mr-1" />
+            Delete Page
+          </Button>
+        </div>
       </div>
     );
   }

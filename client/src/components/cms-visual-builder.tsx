@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -7,11 +7,21 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   ChevronUp, ChevronDown, Trash2, Plus, GripVertical,
   Type, BarChart3, HelpCircle, Mail, CreditCard,
   Megaphone, Layout, Sparkles, Star, Smartphone,
   Bell, Users, Shield, Navigation, Zap, X, Copy,
-  ChevronRight, Eye, EyeOff, Palette, MousePointerClick
+  ChevronRight, Eye, EyeOff, Palette, MousePointerClick,
+  Settings, Move, AlignLeft, AlignCenter, AlignRight,
+  Bold, ArrowUp, ArrowDown, Layers, PanelRightOpen,
+  PanelRightClose, Image, Grip
 } from "lucide-react";
 import type { CmsPage } from "@shared/schema";
 
@@ -40,26 +50,45 @@ const BLOCK_COLORS: Record<string, string> = {
   app_security: "bg-slate-500",
 };
 
+const BLOCK_BORDER_COLORS: Record<string, string> = {
+  hero: "border-blue-500",
+  features: "border-emerald-500",
+  stats: "border-violet-500",
+  text: "border-slate-500",
+  faq: "border-amber-500",
+  contact: "border-rose-500",
+  plans: "border-cyan-500",
+  cta: "border-orange-500",
+  app_header: "border-blue-500",
+  app_onboarding: "border-emerald-500",
+  app_usage_widget: "border-violet-500",
+  app_quick_actions: "border-cyan-500",
+  app_promotion: "border-orange-500",
+  app_profile_sections: "border-rose-500",
+  app_notifications: "border-amber-500",
+  app_security: "border-slate-500",
+};
+
 const WEBSITE_BLOCK_TYPES = [
-  { type: "hero", label: "Hero Section", icon: Layout, description: "Main banner with title, subtitle, and CTA button", color: "bg-blue-500" },
-  { type: "features", label: "Features", icon: Star, description: "Showcase key features in a grid layout", color: "bg-emerald-500" },
-  { type: "stats", label: "Statistics", icon: BarChart3, description: "Display key metrics and numbers", color: "bg-violet-500" },
-  { type: "text", label: "Text Content", icon: Type, description: "Rich text paragraph with title", color: "bg-slate-500" },
-  { type: "faq", label: "FAQ", icon: HelpCircle, description: "Frequently asked questions accordion", color: "bg-amber-500" },
-  { type: "contact", label: "Contact", icon: Mail, description: "Contact information and form", color: "bg-rose-500" },
-  { type: "plans", label: "Pricing Plans", icon: CreditCard, description: "Dynamic pricing plans grid", color: "bg-cyan-500" },
-  { type: "cta", label: "Call to Action", icon: Megaphone, description: "Promotional CTA banner section", color: "bg-orange-500" },
+  { type: "hero", label: "Hero", icon: Layout, description: "Banner with title & CTA", color: "bg-blue-500" },
+  { type: "features", label: "Features", icon: Star, description: "Feature grid layout", color: "bg-emerald-500" },
+  { type: "stats", label: "Stats", icon: BarChart3, description: "Key metrics display", color: "bg-violet-500" },
+  { type: "text", label: "Text", icon: Type, description: "Rich text section", color: "bg-slate-500" },
+  { type: "faq", label: "FAQ", icon: HelpCircle, description: "Questions & answers", color: "bg-amber-500" },
+  { type: "contact", label: "Contact", icon: Mail, description: "Contact details & form", color: "bg-rose-500" },
+  { type: "plans", label: "Plans", icon: CreditCard, description: "Pricing plans grid", color: "bg-cyan-500" },
+  { type: "cta", label: "CTA", icon: Megaphone, description: "Call to action banner", color: "bg-orange-500" },
 ];
 
 const APP_BLOCK_TYPES = [
-  { type: "app_header", label: "Header", icon: Layout, description: "App screen header with greeting", color: "bg-blue-500" },
-  { type: "app_onboarding", label: "Onboarding", icon: Navigation, description: "Welcome and setup screens", color: "bg-emerald-500" },
-  { type: "app_usage_widget", label: "Usage Widget", icon: BarChart3, description: "Data usage progress display", color: "bg-violet-500" },
-  { type: "app_quick_actions", label: "Quick Actions", icon: Zap, description: "Action buttons grid", color: "bg-cyan-500" },
-  { type: "app_promotion", label: "Promotion", icon: Megaphone, description: "Promotional banner", color: "bg-orange-500" },
-  { type: "app_profile_sections", label: "Profile", icon: Users, description: "Profile menu sections", color: "bg-rose-500" },
-  { type: "app_notifications", label: "Notifications", icon: Bell, description: "Push notification templates", color: "bg-amber-500" },
-  { type: "app_security", label: "Security", icon: Shield, description: "Security options list", color: "bg-slate-500" },
+  { type: "app_header", label: "Header", icon: Layout, description: "App header greeting", color: "bg-blue-500" },
+  { type: "app_onboarding", label: "Onboarding", icon: Navigation, description: "Setup screens", color: "bg-emerald-500" },
+  { type: "app_usage_widget", label: "Usage", icon: BarChart3, description: "Data usage display", color: "bg-violet-500" },
+  { type: "app_quick_actions", label: "Actions", icon: Zap, description: "Action buttons", color: "bg-cyan-500" },
+  { type: "app_promotion", label: "Promo", icon: Megaphone, description: "Promo banner", color: "bg-orange-500" },
+  { type: "app_profile_sections", label: "Profile", icon: Users, description: "Profile sections", color: "bg-rose-500" },
+  { type: "app_notifications", label: "Alerts", icon: Bell, description: "Notification templates", color: "bg-amber-500" },
+  { type: "app_security", label: "Security", icon: Shield, description: "Security options", color: "bg-slate-500" },
 ];
 
 function generateId() {
@@ -67,25 +96,25 @@ function generateId() {
 }
 
 function getDefaultBlockData(type: string): any {
-  switch (type) {
-    case "hero": return { title: "Welcome to Our Network", subtitle: "Fast, reliable mobile service", ctaText: "Get Started", ctaLink: "/plans", bgColor: "#1e40af" };
-    case "features": return { title: "Why Choose Us", items: ["Nationwide 5G Coverage", "No Hidden Fees", "24/7 Support"] };
-    case "stats": return { items: [{ label: "Customers", value: "50K+" }, { label: "Countries", value: "5" }, { label: "Uptime", value: "99.9%" }] };
-    case "text": return { title: "About Us", body: "We are a next-generation mobile virtual network operator." };
-    case "faq": return { title: "Frequently Asked Questions", items: [{ q: "How do I activate my SIM?", a: "Insert your SIM and follow the instructions." }] };
-    case "contact": return { title: "Get In Touch", email: "support@mvno.com", phone: "+44 800 123 4567", address: "London, UK", showContactForm: true };
-    case "plans": return { title: "Choose Your Plan", subtitle: "Simple, transparent pricing", showPlansGrid: true, footnote: "All plans include free EU roaming." };
-    case "cta": return { title: "Ready to Switch?", subtitle: "Join thousands of happy customers", ctaText: "Sign Up Now", ctaLink: "/register" };
-    case "app_header": return { title: "Hi, {{firstName}}", showAvatar: true };
-    case "app_onboarding": return { screens: [{ title: "Welcome", subtitle: "Get started with your mobile service" }, { title: "Choose a Plan", subtitle: "Pick the perfect plan" }, { title: "Activate", subtitle: "Your SIM is ready" }] };
-    case "app_usage_widget": return { showUsageWidget: true, dataLabel: "Data Usage", unit: "GB" };
-    case "app_quick_actions": return { actions: ["Top Up", "View Plans", "Support", "Refer a Friend"] };
-    case "app_promotion": return { title: "Upgrade to Premium", subtitle: "Get unlimited data for $34.99/mo", ctaText: "Upgrade Now" };
-    case "app_profile_sections": return { sections: ["Personal Details", "Billing Info", "Notification Preferences", "Security Settings"], showAvatarUpload: true };
-    case "app_notifications": return { templates: [{ trigger: "payment_success", title: "Payment Received", body: "Your payment of {{amount}} has been processed." }] };
-    case "app_security": return { options: ["Change Password", "Two-Factor Authentication", "Biometric Login", "Active Sessions"] };
-    default: return {};
-  }
+  const defaults: Record<string, any> = {
+    hero: { title: "Welcome to Our Network", subtitle: "Fast, reliable mobile service", ctaText: "Get Started", ctaLink: "/plans", bgColor: "#1e40af", padding: "lg", textAlign: "center" },
+    features: { title: "Why Choose Us", items: ["Nationwide 5G Coverage", "No Hidden Fees", "24/7 Support"], columns: "3", padding: "md" },
+    stats: { items: [{ label: "Customers", value: "50K+" }, { label: "Countries", value: "5" }, { label: "Uptime", value: "99.9%" }], bgColor: "#f8fafc", padding: "md" },
+    text: { title: "About Us", body: "We are a next-generation mobile virtual network operator.", padding: "md", textAlign: "left" },
+    faq: { title: "Frequently Asked Questions", items: [{ q: "How do I activate my SIM?", a: "Insert your SIM and follow the instructions." }], padding: "md" },
+    contact: { title: "Get In Touch", email: "support@mvno.com", phone: "+44 800 123 4567", address: "London, UK", showContactForm: true, padding: "md" },
+    plans: { title: "Choose Your Plan", subtitle: "Simple, transparent pricing", showPlansGrid: true, footnote: "All plans include free EU roaming.", padding: "md" },
+    cta: { title: "Ready to Switch?", subtitle: "Join thousands of happy customers", ctaText: "Sign Up Now", ctaLink: "/register", bgColor: "#7c3aed", padding: "lg", textAlign: "center" },
+    app_header: { title: "Hi, {{firstName}}", showAvatar: true },
+    app_onboarding: { screens: [{ title: "Welcome", subtitle: "Get started with your mobile service" }, { title: "Choose a Plan", subtitle: "Pick the perfect plan" }, { title: "Activate", subtitle: "Your SIM is ready" }] },
+    app_usage_widget: { showUsageWidget: true, dataLabel: "Data Usage", unit: "GB" },
+    app_quick_actions: { actions: ["Top Up", "View Plans", "Support", "Refer a Friend"] },
+    app_promotion: { title: "Upgrade to Premium", subtitle: "Get unlimited data for $34.99/mo", ctaText: "Upgrade Now" },
+    app_profile_sections: { sections: ["Personal Details", "Billing Info", "Notification Preferences", "Security Settings"], showAvatarUpload: true },
+    app_notifications: { templates: [{ trigger: "payment_success", title: "Payment Received", body: "Your payment of {{amount}} has been processed." }] },
+    app_security: { options: ["Change Password", "Two-Factor Authentication", "Biometric Login", "Active Sessions"] },
+  };
+  return defaults[type] || {};
 }
 
 export function contentToBlocks(content: any, channel: string): ContentBlock[] {
@@ -157,65 +186,853 @@ export function blocksToContent(blocks: ContentBlock[]): any {
   return { blocks };
 }
 
-function getBlockSummary(block: ContentBlock): string {
-  switch (block.type) {
-    case "hero": return block.title || "Hero Section";
-    case "features": return `${(block.items || []).length} features`;
-    case "stats": return `${(block.items || []).length} metrics`;
-    case "text": return block.title || "Text content";
-    case "faq": return `${(block.items || []).length} questions`;
-    case "contact": return block.email || "Contact info";
-    case "plans": return block.title || "Pricing plans";
-    case "cta": return block.title || "Call to action";
-    case "app_header": return block.title || "App header";
-    case "app_onboarding": return `${(block.screens || []).length} screens`;
-    case "app_usage_widget": return block.dataLabel || "Usage widget";
-    case "app_quick_actions": return `${(block.actions || []).length} actions`;
-    case "app_promotion": return block.title || "Promotion";
-    case "app_profile_sections": return `${(block.sections || []).length} sections`;
-    case "app_notifications": return `${(block.templates || []).length} templates`;
-    case "app_security": return `${(block.options || []).length} options`;
-    default: return block.type;
-  }
+function getBlockInfo(type: string, channel: string) {
+  const allTypes = channel === "website" ? WEBSITE_BLOCK_TYPES : APP_BLOCK_TYPES;
+  return allTypes.find((t) => t.type === type) || { type, label: type, icon: Layout, description: "", color: "bg-slate-500" };
 }
 
-function InsertPoint({ onInsert, channel }: { onInsert: (type: string) => void; channel: string }) {
+const PADDING_OPTIONS = [
+  { value: "none", label: "None" },
+  { value: "sm", label: "Small" },
+  { value: "md", label: "Medium" },
+  { value: "lg", label: "Large" },
+  { value: "xl", label: "Extra Large" },
+];
+
+const PADDING_CLASSES: Record<string, string> = {
+  none: "p-0",
+  sm: "p-3",
+  md: "p-6",
+  lg: "p-10",
+  xl: "p-16",
+};
+
+function StyleControls({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  const showBgColor = ["hero", "cta", "stats"].includes(block.type);
+  const showTextAlign = ["hero", "cta", "text", "plans", "faq"].includes(block.type);
+  const showPadding = !block.type.startsWith("app_");
+
+  if (!showBgColor && !showTextAlign && !showPadding) return null;
+
+  return (
+    <div className="space-y-3 pt-3 border-t">
+      <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+        <Palette className="w-3 h-3" />Design
+      </p>
+      {showBgColor && (
+        <div>
+          <Label className="text-xs text-muted-foreground mb-1 block">Background Color</Label>
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              value={block.bgColor || "#1e40af"}
+              onChange={(e) => onChange({ ...block, bgColor: e.target.value })}
+              className="w-8 h-8 rounded-md cursor-pointer border border-border shrink-0"
+            />
+            <Input
+              value={block.bgColor || "#1e40af"}
+              onChange={(e) => onChange({ ...block, bgColor: e.target.value })}
+              className="flex-1 font-mono text-xs"
+            />
+          </div>
+        </div>
+      )}
+      {showTextAlign && (
+        <div>
+          <Label className="text-xs text-muted-foreground mb-1 block">Text Alignment</Label>
+          <div className="flex gap-1">
+            {[
+              { value: "left", icon: AlignLeft },
+              { value: "center", icon: AlignCenter },
+              { value: "right", icon: AlignRight },
+            ].map(({ value, icon: Icon }) => (
+              <Button
+                key={value}
+                variant={(block.textAlign || "center") === value ? "default" : "outline"}
+                size="icon"
+                onClick={() => onChange({ ...block, textAlign: value })}
+                className="h-8 w-8"
+              >
+                <Icon className="w-3.5 h-3.5" />
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      {showPadding && (
+        <div>
+          <Label className="text-xs text-muted-foreground mb-1 block">Spacing</Label>
+          <Select value={block.padding || "md"} onValueChange={(v) => onChange({ ...block, padding: v })}>
+            <SelectTrigger className="h-8 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PADDING_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HeroEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Headline</Label>
+        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} data-testid="input-hero-title" placeholder="Main headline" />
+      </div>
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Subheading</Label>
+        <Input value={block.subtitle || ""} onChange={(e) => onChange({ ...block, subtitle: e.target.value })} data-testid="input-hero-subtitle" placeholder="Supporting text" />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <Label className="text-xs text-muted-foreground mb-1 block">Button Text</Label>
+          <Input value={block.ctaText || ""} onChange={(e) => onChange({ ...block, ctaText: e.target.value })} placeholder="Get Started" />
+        </div>
+        <div>
+          <Label className="text-xs text-muted-foreground mb-1 block">Button Link</Label>
+          <Input value={block.ctaLink || ""} onChange={(e) => onChange({ ...block, ctaLink: e.target.value })} placeholder="/plans" />
+        </div>
+      </div>
+      <StyleControls block={block} onChange={onChange} />
+    </div>
+  );
+}
+
+function FeaturesEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  const items: string[] = block.items || [];
+  return (
+    <div className="space-y-3">
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Section Title</Label>
+        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} />
+      </div>
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Columns</Label>
+        <Select value={block.columns || "3"} onValueChange={(v) => onChange({ ...block, columns: v })}>
+          <SelectTrigger className="h-8 text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="2">2 Columns</SelectItem>
+            <SelectItem value="3">3 Columns</SelectItem>
+            <SelectItem value="4">4 Columns</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-xs text-muted-foreground">Features</Label>
+        {items.map((item, i) => (
+          <div key={i} className="flex items-center gap-1.5 group">
+            <span className="text-[10px] text-muted-foreground w-4 text-right shrink-0">{i + 1}</span>
+            <Input value={item} onChange={(e) => { const n = [...items]; n[i] = e.target.value; onChange({ ...block, items: n }); }} className="flex-1 h-8 text-sm" data-testid={`input-feature-${i}`} />
+            <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, items: items.filter((_, j) => j !== i) })} className="h-6 w-6 opacity-0 group-hover:opacity-100 shrink-0">
+              <X className="w-3 h-3" />
+            </Button>
+          </div>
+        ))}
+        <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => onChange({ ...block, items: [...items, "New Feature"] })} data-testid="button-add-feature">
+          <Plus className="w-3 h-3 mr-1" />Add
+        </Button>
+      </div>
+      <StyleControls block={block} onChange={onChange} />
+    </div>
+  );
+}
+
+function StatsEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  const items: { label: string; value: string }[] = block.items || [];
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <Label className="text-xs text-muted-foreground">Metrics</Label>
+        {items.map((item, i) => (
+          <div key={i} className="flex items-center gap-1.5 group">
+            <Input value={item.value} onChange={(e) => { const n = [...items]; n[i] = { ...n[i], value: e.target.value }; onChange({ ...block, items: n }); }} placeholder="Value" className="w-20 h-8 text-sm font-bold" />
+            <Input value={item.label} onChange={(e) => { const n = [...items]; n[i] = { ...n[i], label: e.target.value }; onChange({ ...block, items: n }); }} placeholder="Label" className="flex-1 h-8 text-sm" />
+            <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, items: items.filter((_, j) => j !== i) })} className="h-6 w-6 opacity-0 group-hover:opacity-100 shrink-0">
+              <X className="w-3 h-3" />
+            </Button>
+          </div>
+        ))}
+        <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => onChange({ ...block, items: [...items, { label: "Label", value: "0" }] })}>
+          <Plus className="w-3 h-3 mr-1" />Add Metric
+        </Button>
+      </div>
+      <StyleControls block={block} onChange={onChange} />
+    </div>
+  );
+}
+
+function TextEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Title</Label>
+        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} />
+      </div>
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Body</Label>
+        <Textarea value={block.body || ""} onChange={(e) => onChange({ ...block, body: e.target.value })} className="min-h-[100px] resize-y text-sm" />
+      </div>
+      <StyleControls block={block} onChange={onChange} />
+    </div>
+  );
+}
+
+function FaqEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  const items: { q: string; a: string }[] = block.items || [];
+  return (
+    <div className="space-y-3">
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Section Title</Label>
+        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} />
+      </div>
+      <div className="space-y-2">
+        <Label className="text-xs text-muted-foreground">Questions</Label>
+        {items.map((item, i) => (
+          <div key={i} className="border rounded-md p-2.5 space-y-1.5 bg-muted/20">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-medium text-muted-foreground">Q{i + 1}</span>
+              <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, items: items.filter((_, j) => j !== i) })} className="h-5 w-5">
+                <X className="w-3 h-3" />
+              </Button>
+            </div>
+            <Input value={item.q} onChange={(e) => { const n = [...items]; n[i] = { ...n[i], q: e.target.value }; onChange({ ...block, items: n }); }} placeholder="Question" className="h-8 text-sm" />
+            <Textarea value={item.a} onChange={(e) => { const n = [...items]; n[i] = { ...n[i], a: e.target.value }; onChange({ ...block, items: n }); }} placeholder="Answer" className="min-h-[50px] resize-y text-sm" />
+          </div>
+        ))}
+        <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => onChange({ ...block, items: [...items, { q: "New Question?", a: "Answer here." }] })}>
+          <Plus className="w-3 h-3 mr-1" />Add Question
+        </Button>
+      </div>
+      <StyleControls block={block} onChange={onChange} />
+    </div>
+  );
+}
+
+function ContactEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Title</Label>
+        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <Label className="text-xs text-muted-foreground mb-1 block">Email</Label>
+          <Input value={block.email || ""} onChange={(e) => onChange({ ...block, email: e.target.value })} className="h-8 text-sm" />
+        </div>
+        <div>
+          <Label className="text-xs text-muted-foreground mb-1 block">Phone</Label>
+          <Input value={block.phone || ""} onChange={(e) => onChange({ ...block, phone: e.target.value })} className="h-8 text-sm" />
+        </div>
+      </div>
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Address</Label>
+        <Input value={block.address || ""} onChange={(e) => onChange({ ...block, address: e.target.value })} />
+      </div>
+      <div className="flex items-center justify-between py-1">
+        <Label className="text-xs">Show Contact Form</Label>
+        <Switch checked={block.showContactForm || false} onCheckedChange={(v) => onChange({ ...block, showContactForm: v })} />
+      </div>
+      <StyleControls block={block} onChange={onChange} />
+    </div>
+  );
+}
+
+function PlansEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Title</Label>
+        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} />
+      </div>
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Subtitle</Label>
+        <Input value={block.subtitle || ""} onChange={(e) => onChange({ ...block, subtitle: e.target.value })} />
+      </div>
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Footnote</Label>
+        <Input value={block.footnote || ""} onChange={(e) => onChange({ ...block, footnote: e.target.value })} />
+      </div>
+      <div className="flex items-center justify-between py-1">
+        <Label className="text-xs">Dynamic Plans Grid</Label>
+        <Switch checked={block.showPlansGrid !== false} onCheckedChange={(v) => onChange({ ...block, showPlansGrid: v })} />
+      </div>
+      <StyleControls block={block} onChange={onChange} />
+    </div>
+  );
+}
+
+function CtaEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Headline</Label>
+        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} data-testid="input-cta-title" />
+      </div>
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Description</Label>
+        <Input value={block.subtitle || ""} onChange={(e) => onChange({ ...block, subtitle: e.target.value })} data-testid="input-cta-subtitle" />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <Label className="text-xs text-muted-foreground mb-1 block">Button Text</Label>
+          <Input value={block.ctaText || ""} onChange={(e) => onChange({ ...block, ctaText: e.target.value })} />
+        </div>
+        <div>
+          <Label className="text-xs text-muted-foreground mb-1 block">Button Link</Label>
+          <Input value={block.ctaLink || ""} onChange={(e) => onChange({ ...block, ctaLink: e.target.value })} />
+        </div>
+      </div>
+      <StyleControls block={block} onChange={onChange} />
+    </div>
+  );
+}
+
+function AppHeaderEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Greeting Text</Label>
+        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} />
+        <p className="text-[10px] text-muted-foreground mt-1">Use {"{{firstName}}"} to personalize</p>
+      </div>
+      <div className="flex items-center justify-between py-1">
+        <Label className="text-xs">Show Avatar</Label>
+        <Switch checked={block.showAvatar !== false} onCheckedChange={(v) => onChange({ ...block, showAvatar: v })} />
+      </div>
+    </div>
+  );
+}
+
+function AppOnboardingEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  const screens: { title: string; subtitle: string }[] = block.screens || [];
+  return (
+    <div className="space-y-3">
+      <Label className="text-xs text-muted-foreground">Onboarding Screens</Label>
+      {screens.map((screen, i) => (
+        <div key={i} className="border rounded-md p-2.5 space-y-1.5 bg-muted/20">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-medium text-muted-foreground">Screen {i + 1}</span>
+            <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, screens: screens.filter((_, j) => j !== i) })} className="h-5 w-5">
+              <X className="w-3 h-3" />
+            </Button>
+          </div>
+          <Input value={screen.title} onChange={(e) => { const n = [...screens]; n[i] = { ...n[i], title: e.target.value }; onChange({ ...block, screens: n }); }} placeholder="Title" className="h-8 text-sm" />
+          <Input value={screen.subtitle} onChange={(e) => { const n = [...screens]; n[i] = { ...n[i], subtitle: e.target.value }; onChange({ ...block, screens: n }); }} placeholder="Description" className="h-8 text-sm" />
+        </div>
+      ))}
+      <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => onChange({ ...block, screens: [...screens, { title: "New Screen", subtitle: "Description" }] })}>
+        <Plus className="w-3 h-3 mr-1" />Add Screen
+      </Button>
+    </div>
+  );
+}
+
+function AppUsageEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Label</Label>
+        <Input value={block.dataLabel || ""} onChange={(e) => onChange({ ...block, dataLabel: e.target.value })} />
+      </div>
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Unit</Label>
+        <Input value={block.unit || ""} onChange={(e) => onChange({ ...block, unit: e.target.value })} placeholder="GB, MB" />
+      </div>
+    </div>
+  );
+}
+
+function AppQuickActionsEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  const actions: string[] = block.actions || [];
+  return (
+    <div className="space-y-2">
+      <Label className="text-xs text-muted-foreground">Action Buttons</Label>
+      {actions.map((action, i) => (
+        <div key={i} className="flex items-center gap-1.5 group">
+          <Input value={action} onChange={(e) => { const n = [...actions]; n[i] = e.target.value; onChange({ ...block, actions: n }); }} className="flex-1 h-8 text-sm" />
+          <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, actions: actions.filter((_, j) => j !== i) })} className="h-6 w-6 opacity-0 group-hover:opacity-100 shrink-0">
+            <X className="w-3 h-3" />
+          </Button>
+        </div>
+      ))}
+      <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => onChange({ ...block, actions: [...actions, "New Action"] })}>
+        <Plus className="w-3 h-3 mr-1" />Add Action
+      </Button>
+    </div>
+  );
+}
+
+function AppPromotionEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Title</Label>
+        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} />
+      </div>
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Subtitle</Label>
+        <Input value={block.subtitle || ""} onChange={(e) => onChange({ ...block, subtitle: e.target.value })} />
+      </div>
+      <div>
+        <Label className="text-xs text-muted-foreground mb-1 block">Button Text</Label>
+        <Input value={block.ctaText || ""} onChange={(e) => onChange({ ...block, ctaText: e.target.value })} />
+      </div>
+    </div>
+  );
+}
+
+function AppProfileEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  const sections: string[] = block.sections || [];
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between py-1">
+        <Label className="text-xs">Avatar Upload</Label>
+        <Switch checked={block.showAvatarUpload || false} onCheckedChange={(v) => onChange({ ...block, showAvatarUpload: v })} />
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-xs text-muted-foreground">Menu Sections</Label>
+        {sections.map((section, i) => (
+          <div key={i} className="flex items-center gap-1.5 group">
+            <Input value={section} onChange={(e) => { const n = [...sections]; n[i] = e.target.value; onChange({ ...block, sections: n }); }} className="flex-1 h-8 text-sm" />
+            <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, sections: sections.filter((_, j) => j !== i) })} className="h-6 w-6 opacity-0 group-hover:opacity-100 shrink-0">
+              <X className="w-3 h-3" />
+            </Button>
+          </div>
+        ))}
+        <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => onChange({ ...block, sections: [...sections, "New Section"] })}>
+          <Plus className="w-3 h-3 mr-1" />Add Section
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function AppNotificationsEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  const templates: { trigger: string; title: string; body: string }[] = block.templates || [];
+  return (
+    <div className="space-y-2">
+      <Label className="text-xs text-muted-foreground">Notification Templates</Label>
+      {templates.map((t, i) => (
+        <div key={i} className="border rounded-md p-2.5 space-y-1.5 bg-muted/20">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-medium text-muted-foreground">Template {i + 1}</span>
+            <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, templates: templates.filter((_, j) => j !== i) })} className="h-5 w-5">
+              <X className="w-3 h-3" />
+            </Button>
+          </div>
+          <Input value={t.trigger} onChange={(e) => { const n = [...templates]; n[i] = { ...n[i], trigger: e.target.value }; onChange({ ...block, templates: n }); }} placeholder="Trigger event" className="h-8 text-sm font-mono" />
+          <Input value={t.title} onChange={(e) => { const n = [...templates]; n[i] = { ...n[i], title: e.target.value }; onChange({ ...block, templates: n }); }} placeholder="Title" className="h-8 text-sm" />
+          <Textarea value={t.body} onChange={(e) => { const n = [...templates]; n[i] = { ...n[i], body: e.target.value }; onChange({ ...block, templates: n }); }} placeholder="Body" className="min-h-[40px] resize-y text-sm" />
+        </div>
+      ))}
+      <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => onChange({ ...block, templates: [...templates, { trigger: "event", title: "Title", body: "Body" }] })}>
+        <Plus className="w-3 h-3 mr-1" />Add Template
+      </Button>
+    </div>
+  );
+}
+
+function AppSecurityEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
+  const options: string[] = block.options || [];
+  return (
+    <div className="space-y-2">
+      <Label className="text-xs text-muted-foreground">Security Options</Label>
+      {options.map((opt, i) => (
+        <div key={i} className="flex items-center gap-1.5 group">
+          <Input value={opt} onChange={(e) => { const n = [...options]; n[i] = e.target.value; onChange({ ...block, options: n }); }} className="flex-1 h-8 text-sm" />
+          <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, options: options.filter((_, j) => j !== i) })} className="h-6 w-6 opacity-0 group-hover:opacity-100 shrink-0">
+            <X className="w-3 h-3" />
+          </Button>
+        </div>
+      ))}
+      <Button variant="outline" size="sm" className="w-full h-7 text-xs" onClick={() => onChange({ ...block, options: [...options, "New Option"] })}>
+        <Plus className="w-3 h-3 mr-1" />Add Option
+      </Button>
+    </div>
+  );
+}
+
+function getBlockEditor(block: ContentBlock, onChange: (b: ContentBlock) => void) {
+  const editors: Record<string, any> = {
+    hero: HeroEditor, features: FeaturesEditor, stats: StatsEditor, text: TextEditor,
+    faq: FaqEditor, contact: ContactEditor, plans: PlansEditor, cta: CtaEditor,
+    app_header: AppHeaderEditor, app_onboarding: AppOnboardingEditor,
+    app_usage_widget: AppUsageEditor, app_quick_actions: AppQuickActionsEditor,
+    app_promotion: AppPromotionEditor, app_profile_sections: AppProfileEditor,
+    app_notifications: AppNotificationsEditor, app_security: AppSecurityEditor,
+  };
+  const Editor = editors[block.type];
+  if (!Editor) return <p className="text-sm text-muted-foreground">Unknown: {block.type}</p>;
+  return <Editor block={block} onChange={onChange} />;
+}
+
+function CanvasBlockPreview({ block, isSelected, onClick, onInlineEdit, channel }: {
+  block: ContentBlock;
+  isSelected: boolean;
+  onClick: () => void;
+  onInlineEdit: (field: string, value: string) => void;
+  channel: string;
+}) {
+  const info = getBlockInfo(block.type, channel);
+  const borderColor = BLOCK_BORDER_COLORS[block.type] || "border-slate-500";
+  const padding = PADDING_CLASSES[block.padding || "md"] || "p-6";
+
+  const handleTextEdit = (field: string) => (e: React.FocusEvent<HTMLElement>) => {
+    const newValue = e.currentTarget.textContent || "";
+    if (newValue !== (block[field] || "")) {
+      onInlineEdit(field, newValue);
+    }
+  };
+
+  const editableClass = isSelected ? " outline-none focus:ring-1 focus:ring-primary/40 rounded px-0.5 -mx-0.5 cursor-text" : "";
+
+  const editableProps = (field: string) => ({
+    contentEditable: isSelected,
+    suppressContentEditableWarning: true,
+    onBlur: handleTextEdit(field),
+  });
+
+  if (block.type === "hero") {
+    return (
+      <div
+        className={`relative group cursor-pointer transition-all ${isSelected ? `ring-2 ${borderColor} ring-offset-1` : "hover:ring-1 hover:ring-muted-foreground/30"}`}
+        onClick={onClick}
+        data-testid={`canvas-block-${block.id}`}
+      >
+        {isSelected && (
+          <div className={`absolute -top-3 left-3 z-10 px-2 py-0.5 rounded-t-md text-[10px] font-medium text-white ${BLOCK_COLORS[block.type]}`}>
+            {info.label}
+          </div>
+        )}
+        <div className={`${padding} text-center text-white`} style={{ backgroundColor: block.bgColor || "#1e40af", textAlign: (block.textAlign as any) || "center" }}>
+          <h1 className={`text-2xl font-bold mb-2${editableClass}`} {...editableProps("title")}>{block.title || "Hero Title"}</h1>
+          <p className={`text-sm opacity-90 mb-4${editableClass}`} {...editableProps("subtitle")}>{block.subtitle}</p>
+          {block.ctaText && (
+            <span className="inline-block bg-white/95 text-black px-5 py-2 rounded-md text-sm font-medium">{block.ctaText}</span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (block.type === "features") {
+    const cols = block.columns === "4" ? "grid-cols-4" : block.columns === "2" ? "grid-cols-2" : "grid-cols-3";
+    return (
+      <div
+        className={`relative group cursor-pointer transition-all ${isSelected ? `ring-2 ${borderColor} ring-offset-1` : "hover:ring-1 hover:ring-muted-foreground/30"}`}
+        onClick={onClick}
+        data-testid={`canvas-block-${block.id}`}
+      >
+        {isSelected && (
+          <div className={`absolute -top-3 left-3 z-10 px-2 py-0.5 rounded-t-md text-[10px] font-medium text-white ${BLOCK_COLORS[block.type]}`}>
+            {info.label}
+          </div>
+        )}
+        <div className={padding}>
+          {block.title && <h2 className={`text-lg font-semibold mb-4 text-center${editableClass}`} {...editableProps("title")}>{block.title}</h2>}
+          <div className={`grid ${cols} gap-3`}>
+            {(block.items || []).map((item: string, i: number) => (
+              <div key={i} className="flex items-center gap-2 p-3 rounded-md bg-muted/30">
+                <Sparkles className="w-4 h-4 text-primary shrink-0" />
+                <span className="text-sm">{item}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (block.type === "stats") {
+    return (
+      <div
+        className={`relative group cursor-pointer transition-all ${isSelected ? `ring-2 ${borderColor} ring-offset-1` : "hover:ring-1 hover:ring-muted-foreground/30"}`}
+        onClick={onClick}
+        data-testid={`canvas-block-${block.id}`}
+      >
+        {isSelected && (
+          <div className={`absolute -top-3 left-3 z-10 px-2 py-0.5 rounded-t-md text-[10px] font-medium text-white ${BLOCK_COLORS[block.type]}`}>
+            {info.label}
+          </div>
+        )}
+        <div className={`${padding} bg-muted/20`} style={block.bgColor ? { backgroundColor: block.bgColor } : undefined}>
+          <div className="flex justify-around gap-4 flex-wrap">
+            {(block.items || []).map((item: any, i: number) => (
+              <div key={i} className="text-center">
+                <p className="text-2xl font-bold">{item.value}</p>
+                <p className="text-xs text-muted-foreground">{item.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (block.type === "text") {
+    return (
+      <div
+        className={`relative group cursor-pointer transition-all ${isSelected ? `ring-2 ${borderColor} ring-offset-1` : "hover:ring-1 hover:ring-muted-foreground/30"}`}
+        onClick={onClick}
+        data-testid={`canvas-block-${block.id}`}
+      >
+        {isSelected && (
+          <div className={`absolute -top-3 left-3 z-10 px-2 py-0.5 rounded-t-md text-[10px] font-medium text-white ${BLOCK_COLORS[block.type]}`}>
+            {info.label}
+          </div>
+        )}
+        <div className={padding} style={{ textAlign: (block.textAlign as any) || "left" }}>
+          {block.title && <h2 className={`text-lg font-semibold mb-2${editableClass}`} {...editableProps("title")}>{block.title}</h2>}
+          {block.body && <p className={`text-sm text-muted-foreground leading-relaxed${editableClass}`} {...editableProps("body")}>{block.body}</p>}
+        </div>
+      </div>
+    );
+  }
+
+  if (block.type === "faq") {
+    return (
+      <div
+        className={`relative group cursor-pointer transition-all ${isSelected ? `ring-2 ${borderColor} ring-offset-1` : "hover:ring-1 hover:ring-muted-foreground/30"}`}
+        onClick={onClick}
+        data-testid={`canvas-block-${block.id}`}
+      >
+        {isSelected && (
+          <div className={`absolute -top-3 left-3 z-10 px-2 py-0.5 rounded-t-md text-[10px] font-medium text-white ${BLOCK_COLORS[block.type]}`}>
+            {info.label}
+          </div>
+        )}
+        <div className={padding}>
+          {block.title && <h2 className={`text-lg font-semibold mb-4${editableClass}`} {...editableProps("title")}>{block.title}</h2>}
+          <div className="space-y-2">
+            {(block.items || []).map((item: any, i: number) => (
+              <div key={i} className="border rounded-md p-3">
+                <p className="text-sm font-medium mb-1">{item.q}</p>
+                <p className="text-xs text-muted-foreground">{item.a}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (block.type === "contact") {
+    return (
+      <div
+        className={`relative group cursor-pointer transition-all ${isSelected ? `ring-2 ${borderColor} ring-offset-1` : "hover:ring-1 hover:ring-muted-foreground/30"}`}
+        onClick={onClick}
+        data-testid={`canvas-block-${block.id}`}
+      >
+        {isSelected && (
+          <div className={`absolute -top-3 left-3 z-10 px-2 py-0.5 rounded-t-md text-[10px] font-medium text-white ${BLOCK_COLORS[block.type]}`}>
+            {info.label}
+          </div>
+        )}
+        <div className={padding}>
+          {block.title && <h2 className={`text-lg font-semibold mb-3${editableClass}`} {...editableProps("title")}>{block.title}</h2>}
+          <div className="space-y-1 text-sm">
+            {block.email && <p>{block.email}</p>}
+            {block.phone && <p>{block.phone}</p>}
+            {block.address && <p className="text-muted-foreground">{block.address}</p>}
+          </div>
+          {block.showContactForm && (
+            <div className="mt-4 space-y-2">
+              <div className="h-9 bg-muted rounded-md" />
+              <div className="h-9 bg-muted rounded-md" />
+              <div className="h-20 bg-muted rounded-md" />
+              <div className="h-9 bg-primary/20 rounded-md w-28" />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (block.type === "plans") {
+    return (
+      <div
+        className={`relative group cursor-pointer transition-all ${isSelected ? `ring-2 ${borderColor} ring-offset-1` : "hover:ring-1 hover:ring-muted-foreground/30"}`}
+        onClick={onClick}
+        data-testid={`canvas-block-${block.id}`}
+      >
+        {isSelected && (
+          <div className={`absolute -top-3 left-3 z-10 px-2 py-0.5 rounded-t-md text-[10px] font-medium text-white ${BLOCK_COLORS[block.type]}`}>
+            {info.label}
+          </div>
+        )}
+        <div className={`${padding} text-center`}>
+          {block.title && <h2 className={`text-lg font-semibold mb-1${editableClass}`} {...editableProps("title")}>{block.title}</h2>}
+          {block.subtitle && <p className={`text-sm text-muted-foreground mb-4${editableClass}`} {...editableProps("subtitle")}>{block.subtitle}</p>}
+          {block.showPlansGrid && (
+            <div className="grid grid-cols-3 gap-3">
+              {["Basic", "Standard", "Premium"].map((name) => (
+                <div key={name} className="border rounded-md p-4">
+                  <p className="text-sm font-medium">{name}</p>
+                  <p className="text-xs text-muted-foreground">from plans DB</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {block.footnote && <p className="text-xs text-muted-foreground mt-3">{block.footnote}</p>}
+        </div>
+      </div>
+    );
+  }
+
+  if (block.type === "cta") {
+    return (
+      <div
+        className={`relative group cursor-pointer transition-all ${isSelected ? `ring-2 ${borderColor} ring-offset-1` : "hover:ring-1 hover:ring-muted-foreground/30"}`}
+        onClick={onClick}
+        data-testid={`canvas-block-${block.id}`}
+      >
+        {isSelected && (
+          <div className={`absolute -top-3 left-3 z-10 px-2 py-0.5 rounded-t-md text-[10px] font-medium text-white ${BLOCK_COLORS[block.type]}`}>
+            {info.label}
+          </div>
+        )}
+        <div className={`${padding} text-white`} style={{ backgroundColor: block.bgColor || "#7c3aed", textAlign: (block.textAlign as any) || "center" }}>
+          <h2 className={`text-xl font-bold mb-1${editableClass}`} {...editableProps("title")}>{block.title}</h2>
+          <p className={`text-sm opacity-90 mb-4${editableClass}`} {...editableProps("subtitle")}>{block.subtitle}</p>
+          {block.ctaText && (
+            <span className="inline-block bg-white/95 text-black px-5 py-2 rounded-md text-sm font-medium">{block.ctaText}</span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`relative group cursor-pointer p-4 transition-all ${isSelected ? `ring-2 ${borderColor} ring-offset-1` : "hover:ring-1 hover:ring-muted-foreground/30"}`}
+      onClick={onClick}
+      data-testid={`canvas-block-${block.id}`}
+    >
+      {isSelected && (
+        <div className={`absolute -top-3 left-3 z-10 px-2 py-0.5 rounded-t-md text-[10px] font-medium text-white ${BLOCK_COLORS[block.type]}`}>
+          {info.label}
+        </div>
+      )}
+      <p className="text-sm text-muted-foreground">{info.label} block</p>
+    </div>
+  );
+}
+
+function WidgetPalette({ channel, onAdd }: { channel: string; onAdd: (type: string) => void }) {
+  const blockTypes = channel === "website" ? WEBSITE_BLOCK_TYPES : APP_BLOCK_TYPES;
+  return (
+    <div className="space-y-1">
+      {blockTypes.map((bt) => (
+        <button
+          key={bt.type}
+          onClick={() => onAdd(bt.type)}
+          className="flex items-center gap-2.5 w-full p-2 rounded-md text-left hover:bg-accent transition-colors"
+          data-testid={`add-block-${bt.type}`}
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData("block-type", bt.type);
+            e.dataTransfer.effectAllowed = "copy";
+          }}
+        >
+          <div className={`w-7 h-7 rounded-md ${bt.color} flex items-center justify-center shrink-0`}>
+            <bt.icon className="w-3.5 h-3.5 text-white" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium">{bt.label}</p>
+            <p className="text-[10px] text-muted-foreground leading-tight truncate">{bt.description}</p>
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function BlockActionBar({ block, index, total, onMove, onDuplicate, onDelete }: {
+  block: ContentBlock;
+  index: number;
+  total: number;
+  onMove: (dir: number) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="absolute -top-3 right-3 z-10 flex items-center gap-0.5 bg-background border rounded-md shadow-sm px-1 py-0.5">
+      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); onMove(-1); }} disabled={index === 0} data-testid={`block-move-up-${index}`}>
+        <ArrowUp className="w-3 h-3" />
+      </Button>
+      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); onMove(1); }} disabled={index === total - 1} data-testid={`block-move-down-${index}`}>
+        <ArrowDown className="w-3 h-3" />
+      </Button>
+      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); onDuplicate(); }} data-testid={`block-duplicate-${index}`}>
+        <Copy className="w-3 h-3" />
+      </Button>
+      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); onDelete(); }} data-testid={`block-delete-${index}`}>
+        <Trash2 className="w-3 h-3 text-destructive" />
+      </Button>
+    </div>
+  );
+}
+
+function CanvasInsertLine({ onInsert, onDragDrop, channel }: {
+  onInsert: (type: string) => void;
+  onDragDrop: (type: string) => void;
+  channel: string;
+}) {
   const [showPicker, setShowPicker] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
   const blockTypes = channel === "website" ? WEBSITE_BLOCK_TYPES : APP_BLOCK_TYPES;
 
   return (
-    <div className="relative group py-1">
+    <div
+      className={`relative group py-1 ${isDragOver ? "py-3" : ""}`}
+      onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+      onDragLeave={() => setIsDragOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        const type = e.dataTransfer.getData("block-type");
+        if (type) onDragDrop(type);
+        setIsDragOver(false);
+      }}
+    >
       <div className="flex items-center gap-2">
-        <div className="flex-1 h-px bg-border group-hover:bg-primary/30 transition-colors" />
+        <div className={`flex-1 h-px transition-colors ${isDragOver ? "bg-primary h-0.5" : "bg-transparent group-hover:bg-border"}`} />
         <button
           onClick={() => setShowPicker(!showPicker)}
-          className="w-6 h-6 rounded-full border border-dashed border-muted-foreground/30 flex items-center justify-center text-muted-foreground/50 hover:border-primary hover:text-primary hover:bg-primary/5 transition-all opacity-0 group-hover:opacity-100 focus:opacity-100"
+          className={`w-5 h-5 rounded-full border border-dashed flex items-center justify-center transition-all ${isDragOver ? "border-primary text-primary bg-primary/5 opacity-100" : "border-muted-foreground/20 text-muted-foreground/30 hover:border-primary hover:text-primary hover:bg-primary/5 opacity-0 group-hover:opacity-100 focus:opacity-100"}`}
           data-testid="button-insert-block"
         >
-          <Plus className="w-3 h-3" />
+          <Plus className="w-2.5 h-2.5" />
         </button>
-        <div className="flex-1 h-px bg-border group-hover:bg-primary/30 transition-colors" />
+        <div className={`flex-1 h-px transition-colors ${isDragOver ? "bg-primary h-0.5" : "bg-transparent group-hover:bg-border"}`} />
       </div>
+      {isDragOver && (
+        <p className="text-[10px] text-primary text-center mt-1 font-medium">Drop here</p>
+      )}
       {showPicker && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setShowPicker(false)} />
-          <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1 z-50 w-[340px] bg-popover border rounded-md shadow-lg p-3">
-            <p className="text-xs font-medium text-muted-foreground mb-2">Insert block</p>
-            <div className="grid grid-cols-2 gap-1.5">
+          <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1 z-50 w-[280px] bg-popover border rounded-md shadow-lg p-2">
+            <div className="grid grid-cols-2 gap-1">
               {blockTypes.map((bt) => (
                 <button
                   key={bt.type}
                   onClick={() => { onInsert(bt.type); setShowPicker(false); }}
-                  className="flex items-center gap-2 p-2 rounded-md text-left hover:bg-accent transition-colors"
+                  className="flex items-center gap-2 p-1.5 rounded-md text-left hover:bg-accent transition-colors"
                   data-testid={`insert-block-${bt.type}`}
                 >
-                  <div className={`w-7 h-7 rounded-md ${bt.color} flex items-center justify-center shrink-0`}>
-                    <bt.icon className="w-3.5 h-3.5 text-white" />
+                  <div className={`w-6 h-6 rounded ${bt.color} flex items-center justify-center shrink-0`}>
+                    <bt.icon className="w-3 h-3 text-white" />
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium truncate">{bt.label}</p>
-                    <p className="text-[10px] text-muted-foreground truncate">{bt.description}</p>
-                  </div>
+                  <span className="text-xs font-medium">{bt.label}</span>
                 </button>
               ))}
             </div>
@@ -226,502 +1043,40 @@ function InsertPoint({ onInsert, channel }: { onInsert: (type: string) => void; 
   );
 }
 
-function HeroBlockEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  return (
-    <div className="space-y-4">
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Content</p>
-        <div>
-          <Label className="text-xs text-muted-foreground mb-1 block">Headline</Label>
-          <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} data-testid="input-hero-title" placeholder="Enter your main headline" />
-        </div>
-        <div>
-          <Label className="text-xs text-muted-foreground mb-1 block">Subheading</Label>
-          <Input value={block.subtitle || ""} onChange={(e) => onChange({ ...block, subtitle: e.target.value })} data-testid="input-hero-subtitle" placeholder="Supporting text below the headline" />
-        </div>
-      </div>
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Button</p>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1 block">Button Label</Label>
-            <Input value={block.ctaText || ""} onChange={(e) => onChange({ ...block, ctaText: e.target.value })} placeholder="Get Started" />
-          </div>
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1 block">Button Link</Label>
-            <Input value={block.ctaLink || ""} onChange={(e) => onChange({ ...block, ctaLink: e.target.value })} placeholder="/plans" />
-          </div>
-        </div>
-      </div>
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-          <Palette className="w-3 h-3" />Style
-        </p>
-        <div>
-          <Label className="text-xs text-muted-foreground mb-1 block">Background Color</Label>
-          <div className="flex items-center gap-2">
-            <input type="color" value={block.bgColor || "#1e40af"} onChange={(e) => onChange({ ...block, bgColor: e.target.value })} className="w-9 h-9 rounded-md cursor-pointer border border-border" />
-            <Input value={block.bgColor || "#1e40af"} onChange={(e) => onChange({ ...block, bgColor: e.target.value })} className="flex-1 font-mono text-sm" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function FeaturesBlockEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  const items: string[] = block.items || [];
-  return (
-    <div className="space-y-4">
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Section Title</Label>
-        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} placeholder="Features section heading" />
-      </div>
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Feature Items</p>
-        <div className="space-y-1.5">
-          {items.map((item, i) => (
-            <div key={i} className="flex items-center gap-2 group">
-              <div className="w-5 h-5 rounded bg-emerald-500/10 flex items-center justify-center shrink-0">
-                <span className="text-[10px] font-medium text-emerald-600">{i + 1}</span>
-              </div>
-              <Input value={item} onChange={(e) => { const newItems = [...items]; newItems[i] = e.target.value; onChange({ ...block, items: newItems }); }} className="flex-1" data-testid={`input-feature-${i}`} />
-              <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, items: items.filter((_, j) => j !== i) })} className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                <X className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-          ))}
-        </div>
-        <Button variant="outline" size="sm" onClick={() => onChange({ ...block, items: [...items, "New Feature"] })} data-testid="button-add-feature">
-          <Plus className="w-3.5 h-3.5 mr-1.5" />Add Feature
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function StatsBlockEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  const items: { label: string; value: string }[] = block.items || [];
-  return (
-    <div className="space-y-4">
-      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Metrics</p>
-      <div className="space-y-2">
-        {items.map((item, i) => (
-          <div key={i} className="flex items-center gap-2 group">
-            <div className="w-5 h-5 rounded bg-violet-500/10 flex items-center justify-center shrink-0">
-              <BarChart3 className="w-3 h-3 text-violet-600" />
-            </div>
-            <Input value={item.value} onChange={(e) => { const n = [...items]; n[i] = { ...n[i], value: e.target.value }; onChange({ ...block, items: n }); }} placeholder="Value" className="w-24" />
-            <Input value={item.label} onChange={(e) => { const n = [...items]; n[i] = { ...n[i], label: e.target.value }; onChange({ ...block, items: n }); }} placeholder="Label" className="flex-1" />
-            <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, items: items.filter((_, j) => j !== i) })} className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-              <X className="w-3.5 h-3.5" />
-            </Button>
-          </div>
-        ))}
-      </div>
-      <Button variant="outline" size="sm" onClick={() => onChange({ ...block, items: [...items, { label: "Label", value: "0" }] })}>
-        <Plus className="w-3.5 h-3.5 mr-1.5" />Add Metric
-      </Button>
-    </div>
-  );
-}
-
-function TextBlockEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  return (
-    <div className="space-y-4">
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Title</Label>
-        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} placeholder="Section heading" />
-      </div>
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Body Text</Label>
-        <Textarea value={block.body || ""} onChange={(e) => onChange({ ...block, body: e.target.value })} className="min-h-[120px] resize-y" placeholder="Write your content here..." />
-      </div>
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Last Updated (optional)</Label>
-        <Input value={block.lastUpdated || ""} onChange={(e) => onChange({ ...block, lastUpdated: e.target.value })} placeholder="e.g., 2026-01-01" type="date" />
-      </div>
-    </div>
-  );
-}
-
-function FaqBlockEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  const items: { q: string; a: string }[] = block.items || [];
-  return (
-    <div className="space-y-4">
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Section Title</Label>
-        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} placeholder="FAQ section heading" />
-      </div>
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Questions</p>
-        {items.map((item, i) => (
-          <div key={i} className="border rounded-md p-3 space-y-2 bg-muted/20">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Q{i + 1}</span>
-              <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, items: items.filter((_, j) => j !== i) })}>
-                <X className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-            <Input value={item.q} onChange={(e) => { const n = [...items]; n[i] = { ...n[i], q: e.target.value }; onChange({ ...block, items: n }); }} placeholder="Question" />
-            <Textarea value={item.a} onChange={(e) => { const n = [...items]; n[i] = { ...n[i], a: e.target.value }; onChange({ ...block, items: n }); }} placeholder="Answer" className="min-h-[60px] resize-y" />
-          </div>
-        ))}
-        <Button variant="outline" size="sm" onClick={() => onChange({ ...block, items: [...items, { q: "New Question?", a: "Answer here." }] })}>
-          <Plus className="w-3.5 h-3.5 mr-1.5" />Add Question
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function ContactBlockEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  return (
-    <div className="space-y-4">
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Title</Label>
-        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} placeholder="Contact section heading" />
-      </div>
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Contact Details</p>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1 block">Email</Label>
-            <Input value={block.email || ""} onChange={(e) => onChange({ ...block, email: e.target.value })} placeholder="email@example.com" />
-          </div>
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1 block">Phone</Label>
-            <Input value={block.phone || ""} onChange={(e) => onChange({ ...block, phone: e.target.value })} placeholder="+1 234 567 890" />
-          </div>
-        </div>
-        <div>
-          <Label className="text-xs text-muted-foreground mb-1 block">Address</Label>
-          <Input value={block.address || ""} onChange={(e) => onChange({ ...block, address: e.target.value })} placeholder="Street, City, Country" />
-        </div>
-      </div>
-      <div className="flex items-center justify-between p-3 rounded-md bg-muted/20">
-        <div>
-          <p className="text-sm font-medium">Contact Form</p>
-          <p className="text-xs text-muted-foreground">Show an embedded contact form below details</p>
-        </div>
-        <Switch checked={block.showContactForm || false} onCheckedChange={(v) => onChange({ ...block, showContactForm: v })} />
-      </div>
-    </div>
-  );
-}
-
-function PlansBlockEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  return (
-    <div className="space-y-4">
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Title</Label>
-        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} placeholder="Pricing section heading" />
-      </div>
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Subtitle</Label>
-        <Input value={block.subtitle || ""} onChange={(e) => onChange({ ...block, subtitle: e.target.value })} placeholder="Supporting text" />
-      </div>
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Footnote</Label>
-        <Input value={block.footnote || ""} onChange={(e) => onChange({ ...block, footnote: e.target.value })} placeholder="e.g., All plans include free EU roaming" />
-      </div>
-      <div className="flex items-center justify-between p-3 rounded-md bg-muted/20">
-        <div>
-          <p className="text-sm font-medium">Dynamic Plans Grid</p>
-          <p className="text-xs text-muted-foreground">Automatically loads plans from your database</p>
-        </div>
-        <Switch checked={block.showPlansGrid !== false} onCheckedChange={(v) => onChange({ ...block, showPlansGrid: v })} />
-      </div>
-    </div>
-  );
-}
-
-function CtaBlockEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  return (
-    <div className="space-y-4">
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Content</p>
-        <div>
-          <Label className="text-xs text-muted-foreground mb-1 block">Headline</Label>
-          <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} placeholder="Call to action headline" data-testid="input-cta-title" />
-        </div>
-        <div>
-          <Label className="text-xs text-muted-foreground mb-1 block">Description</Label>
-          <Input value={block.subtitle || ""} onChange={(e) => onChange({ ...block, subtitle: e.target.value })} placeholder="Supporting message" data-testid="input-cta-subtitle" />
-        </div>
-      </div>
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-          <MousePointerClick className="w-3 h-3" />Button
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1 block">Button Text</Label>
-            <Input value={block.ctaText || ""} onChange={(e) => onChange({ ...block, ctaText: e.target.value })} placeholder="Sign Up Now" />
-          </div>
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1 block">Button Link</Label>
-            <Input value={block.ctaLink || ""} onChange={(e) => onChange({ ...block, ctaLink: e.target.value })} placeholder="/register" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AppHeaderEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  return (
-    <div className="space-y-4">
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Greeting Text</Label>
-        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} placeholder='e.g., Hi, {{firstName}}' />
-        <p className="text-[10px] text-muted-foreground mt-1">Use {"{{firstName}}"} to personalize the greeting</p>
-      </div>
-      <div className="flex items-center justify-between p-3 rounded-md bg-muted/20">
-        <div>
-          <p className="text-sm font-medium">User Avatar</p>
-          <p className="text-xs text-muted-foreground">Show user profile picture in header</p>
-        </div>
-        <Switch checked={block.showAvatar !== false} onCheckedChange={(v) => onChange({ ...block, showAvatar: v })} />
-      </div>
-    </div>
-  );
-}
-
-function AppOnboardingEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  const screens: { title: string; subtitle: string }[] = block.screens || [];
-  return (
-    <div className="space-y-4">
-      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Onboarding Screens</p>
-      <div className="space-y-2">
-        {screens.map((screen, i) => (
-          <div key={i} className="border rounded-md p-3 space-y-2 bg-muted/20">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-5 h-5 rounded-full bg-emerald-500/10 flex items-center justify-center">
-                  <span className="text-[10px] font-bold text-emerald-600">{i + 1}</span>
-                </div>
-                <span className="text-xs font-medium">Screen {i + 1}</span>
-              </div>
-              <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, screens: screens.filter((_, j) => j !== i) })}>
-                <X className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-            <Input value={screen.title} onChange={(e) => { const n = [...screens]; n[i] = { ...n[i], title: e.target.value }; onChange({ ...block, screens: n }); }} placeholder="Screen title" />
-            <Input value={screen.subtitle} onChange={(e) => { const n = [...screens]; n[i] = { ...n[i], subtitle: e.target.value }; onChange({ ...block, screens: n }); }} placeholder="Screen description" />
-          </div>
-        ))}
-      </div>
-      <Button variant="outline" size="sm" onClick={() => onChange({ ...block, screens: [...screens, { title: "New Screen", subtitle: "Description" }] })}>
-        <Plus className="w-3.5 h-3.5 mr-1.5" />Add Screen
-      </Button>
-    </div>
-  );
-}
-
-function AppQuickActionsEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  const actions: string[] = block.actions || [];
-  return (
-    <div className="space-y-4">
-      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Quick Action Buttons</p>
-      <div className="space-y-1.5">
-        {actions.map((action, i) => (
-          <div key={i} className="flex items-center gap-2 group">
-            <div className="w-5 h-5 rounded bg-cyan-500/10 flex items-center justify-center shrink-0">
-              <Zap className="w-3 h-3 text-cyan-600" />
-            </div>
-            <Input value={action} onChange={(e) => { const n = [...actions]; n[i] = e.target.value; onChange({ ...block, actions: n }); }} className="flex-1" />
-            <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, actions: actions.filter((_, j) => j !== i) })} className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-              <X className="w-3.5 h-3.5" />
-            </Button>
-          </div>
-        ))}
-      </div>
-      <Button variant="outline" size="sm" onClick={() => onChange({ ...block, actions: [...actions, "New Action"] })}>
-        <Plus className="w-3.5 h-3.5 mr-1.5" />Add Action
-      </Button>
-    </div>
-  );
-}
-
-function AppPromotionEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  return (
-    <div className="space-y-4">
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Title</Label>
-        <Input value={block.title || ""} onChange={(e) => onChange({ ...block, title: e.target.value })} placeholder="Promotion headline" />
-      </div>
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Description</Label>
-        <Input value={block.subtitle || ""} onChange={(e) => onChange({ ...block, subtitle: e.target.value })} placeholder="Supporting message" />
-      </div>
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Button Text</Label>
-        <Input value={block.ctaText || ""} onChange={(e) => onChange({ ...block, ctaText: e.target.value })} placeholder="Upgrade Now" />
-      </div>
-    </div>
-  );
-}
-
-function AppProfileEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  const sections: string[] = block.sections || [];
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between p-3 rounded-md bg-muted/20">
-        <div>
-          <p className="text-sm font-medium">Avatar Upload</p>
-          <p className="text-xs text-muted-foreground">Allow users to upload profile pictures</p>
-        </div>
-        <Switch checked={block.showAvatarUpload || false} onCheckedChange={(v) => onChange({ ...block, showAvatarUpload: v })} />
-      </div>
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Menu Sections</p>
-        <div className="space-y-1.5">
-          {sections.map((section, i) => (
-            <div key={i} className="flex items-center gap-2 group">
-              <div className="w-5 h-5 rounded bg-rose-500/10 flex items-center justify-center shrink-0">
-                <span className="text-[10px] font-medium text-rose-600">{i + 1}</span>
-              </div>
-              <Input value={section} onChange={(e) => { const n = [...sections]; n[i] = e.target.value; onChange({ ...block, sections: n }); }} className="flex-1" />
-              <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, sections: sections.filter((_, j) => j !== i) })} className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                <X className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-          ))}
-        </div>
-        <Button variant="outline" size="sm" onClick={() => onChange({ ...block, sections: [...sections, "New Section"] })}>
-          <Plus className="w-3.5 h-3.5 mr-1.5" />Add Section
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function AppNotificationsEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  const templates: { trigger: string; title: string; body: string }[] = block.templates || [];
-  return (
-    <div className="space-y-4">
-      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Notification Templates</p>
-      {templates.map((t, i) => (
-        <div key={i} className="border rounded-md p-3 space-y-2 bg-muted/20">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Bell className="w-3.5 h-3.5 text-amber-500" />
-              <span className="text-xs font-medium">Template {i + 1}</span>
-            </div>
-            <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, templates: templates.filter((_, j) => j !== i) })}>
-              <X className="w-3.5 h-3.5" />
-            </Button>
-          </div>
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1 block">Trigger Event</Label>
-            <Input value={t.trigger} onChange={(e) => { const n = [...templates]; n[i] = { ...n[i], trigger: e.target.value }; onChange({ ...block, templates: n }); }} placeholder="e.g., payment_success" className="font-mono text-sm" />
-          </div>
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1 block">Title</Label>
-            <Input value={t.title} onChange={(e) => { const n = [...templates]; n[i] = { ...n[i], title: e.target.value }; onChange({ ...block, templates: n }); }} placeholder="Notification title" />
-          </div>
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1 block">Body</Label>
-            <Textarea value={t.body} onChange={(e) => { const n = [...templates]; n[i] = { ...n[i], body: e.target.value }; onChange({ ...block, templates: n }); }} placeholder="Notification body text" className="min-h-[60px] resize-y" />
-          </div>
-        </div>
-      ))}
-      <Button variant="outline" size="sm" onClick={() => onChange({ ...block, templates: [...templates, { trigger: "event_name", title: "New Notification", body: "Template body text." }] })}>
-        <Plus className="w-3.5 h-3.5 mr-1.5" />Add Template
-      </Button>
-    </div>
-  );
-}
-
-function AppSecurityEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  const options: string[] = block.options || [];
-  return (
-    <div className="space-y-4">
-      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Security Options</p>
-      <div className="space-y-1.5">
-        {options.map((opt, i) => (
-          <div key={i} className="flex items-center gap-2 group">
-            <div className="w-5 h-5 rounded bg-slate-500/10 flex items-center justify-center shrink-0">
-              <Shield className="w-3 h-3 text-slate-600" />
-            </div>
-            <Input value={opt} onChange={(e) => { const n = [...options]; n[i] = e.target.value; onChange({ ...block, options: n }); }} className="flex-1" />
-            <Button variant="ghost" size="icon" onClick={() => onChange({ ...block, options: options.filter((_, j) => j !== i) })} className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-              <X className="w-3.5 h-3.5" />
-            </Button>
-          </div>
-        ))}
-      </div>
-      <Button variant="outline" size="sm" onClick={() => onChange({ ...block, options: [...options, "New Option"] })}>
-        <Plus className="w-3.5 h-3.5 mr-1.5" />Add Option
-      </Button>
-    </div>
-  );
-}
-
-function AppUsageWidgetEditor({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
-  return (
-    <div className="space-y-4">
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Widget Label</Label>
-        <Input value={block.dataLabel || ""} onChange={(e) => onChange({ ...block, dataLabel: e.target.value })} placeholder="e.g., Data Usage" />
-      </div>
-      <div>
-        <Label className="text-xs text-muted-foreground mb-1 block">Unit</Label>
-        <Input value={block.unit || ""} onChange={(e) => onChange({ ...block, unit: e.target.value })} placeholder="e.g., GB, MB" />
-      </div>
-    </div>
-  );
-}
-
-function getBlockEditor(block: ContentBlock, onChange: (b: ContentBlock) => void) {
-  switch (block.type) {
-    case "hero": return <HeroBlockEditor block={block} onChange={onChange} />;
-    case "features": return <FeaturesBlockEditor block={block} onChange={onChange} />;
-    case "stats": return <StatsBlockEditor block={block} onChange={onChange} />;
-    case "text": return <TextBlockEditor block={block} onChange={onChange} />;
-    case "faq": return <FaqBlockEditor block={block} onChange={onChange} />;
-    case "contact": return <ContactBlockEditor block={block} onChange={onChange} />;
-    case "plans": return <PlansBlockEditor block={block} onChange={onChange} />;
-    case "cta": return <CtaBlockEditor block={block} onChange={onChange} />;
-    case "app_header": return <AppHeaderEditor block={block} onChange={onChange} />;
-    case "app_onboarding": return <AppOnboardingEditor block={block} onChange={onChange} />;
-    case "app_usage_widget": return <AppUsageWidgetEditor block={block} onChange={onChange} />;
-    case "app_quick_actions": return <AppQuickActionsEditor block={block} onChange={onChange} />;
-    case "app_promotion": return <AppPromotionEditor block={block} onChange={onChange} />;
-    case "app_profile_sections": return <AppProfileEditor block={block} onChange={onChange} />;
-    case "app_notifications": return <AppNotificationsEditor block={block} onChange={onChange} />;
-    case "app_security": return <AppSecurityEditor block={block} onChange={onChange} />;
-    default: return <p className="text-sm text-muted-foreground">Unknown block type: {block.type}</p>;
-  }
-}
-
-function getBlockInfo(type: string, channel: string) {
-  const allTypes = channel === "website" ? WEBSITE_BLOCK_TYPES : APP_BLOCK_TYPES;
-  return allTypes.find((t) => t.type === type) || { type, label: type, icon: Layout, description: "", color: "bg-slate-500" };
-}
-
 export function VisualBlockEditor({ blocks, onChange, channel }: {
   blocks: ContentBlock[];
   onChange: (blocks: ContentBlock[]) => void;
   channel: string;
 }) {
-  const [expandedBlocks, setExpandedBlocks] = useState<Set<string>>(() => new Set(blocks.length > 0 ? [blocks[0]?.id] : []));
-  const [showBottomPalette, setShowBottomPalette] = useState(false);
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(blocks.length > 0 ? blocks[0]?.id : null);
+  const [showWidgetPanel, setShowWidgetPanel] = useState(true);
+  const [dragBlockIndex, setDragBlockIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  const toggleExpand = useCallback((id: string) => {
-    setExpandedBlocks((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  }, []);
+  const selectedBlock = blocks.find((b) => b.id === selectedBlockId) || null;
+  const selectedIndex = blocks.findIndex((b) => b.id === selectedBlockId);
+
+  const handleBlockChange = useCallback((updated: ContentBlock) => {
+    onChange(blocks.map((b) => (b.id === updated.id ? updated : b)));
+  }, [blocks, onChange]);
+
+  const handleInlineEdit = useCallback((blockId: string, field: string, value: string) => {
+    onChange(blocks.map((b) => (b.id === blockId ? { ...b, [field]: value } : b)));
+  }, [blocks, onChange]);
+
+  const handleAddBlock = useCallback((type: string) => {
+    const newBlock: ContentBlock = { id: generateId(), type, ...getDefaultBlockData(type) };
+    onChange([...blocks, newBlock]);
+    setSelectedBlockId(newBlock.id);
+  }, [blocks, onChange]);
+
+  const handleInsertBlock = useCallback((index: number, type: string) => {
+    const newBlock: ContentBlock = { id: generateId(), type, ...getDefaultBlockData(type) };
+    const newBlocks = [...blocks];
+    newBlocks.splice(index, 0, newBlock);
+    onChange(newBlocks);
+    setSelectedBlockId(newBlock.id);
+  }, [blocks, onChange]);
 
   const handleMove = useCallback((index: number, direction: number) => {
     const newBlocks = [...blocks];
@@ -732,32 +1087,12 @@ export function VisualBlockEditor({ blocks, onChange, channel }: {
   }, [blocks, onChange]);
 
   const handleDelete = useCallback((id: string) => {
-    onChange(blocks.filter((b) => b.id !== id));
-    setExpandedBlocks((prev) => {
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
-  }, [blocks, onChange]);
-
-  const handleBlockChange = useCallback((updated: ContentBlock) => {
-    onChange(blocks.map((b) => (b.id === updated.id ? updated : b)));
-  }, [blocks, onChange]);
-
-  const handleAddBlock = useCallback((type: string) => {
-    const newBlock: ContentBlock = { id: generateId(), type, ...getDefaultBlockData(type) };
-    onChange([...blocks, newBlock]);
-    setShowBottomPalette(false);
-    setExpandedBlocks((prev) => { const next = new Set(Array.from(prev)); next.add(newBlock.id); return next; });
-  }, [blocks, onChange]);
-
-  const handleInsertBlock = useCallback((index: number, type: string) => {
-    const newBlock: ContentBlock = { id: generateId(), type, ...getDefaultBlockData(type) };
-    const newBlocks = [...blocks];
-    newBlocks.splice(index, 0, newBlock);
+    const newBlocks = blocks.filter((b) => b.id !== id);
     onChange(newBlocks);
-    setExpandedBlocks((prev) => { const next = new Set(Array.from(prev)); next.add(newBlock.id); return next; });
-  }, [blocks, onChange]);
+    if (selectedBlockId === id) {
+      setSelectedBlockId(newBlocks.length > 0 ? newBlocks[0].id : null);
+    }
+  }, [blocks, onChange, selectedBlockId]);
 
   const handleDuplicate = useCallback((block: ContentBlock) => {
     const dup: ContentBlock = { ...JSON.parse(JSON.stringify(block)), id: generateId() };
@@ -765,149 +1100,179 @@ export function VisualBlockEditor({ blocks, onChange, channel }: {
     const newBlocks = [...blocks];
     newBlocks.splice(idx + 1, 0, dup);
     onChange(newBlocks);
-    setExpandedBlocks((prev) => { const next = new Set(Array.from(prev)); next.add(dup.id); return next; });
+    setSelectedBlockId(dup.id);
   }, [blocks, onChange]);
 
-  const handleDragStart = useCallback((index: number) => {
-    setDragIndex(index);
+  const handleBlockDragStart = useCallback((index: number) => {
+    setDragBlockIndex(index);
   }, []);
 
-  const handleDragOver = useCallback((e: React.DragEvent, index: number) => {
+  const handleBlockDragOver = useCallback((e: React.DragEvent, index: number) => {
     e.preventDefault();
+    if (e.dataTransfer.types.includes("block-type")) return;
     setDragOverIndex(index);
   }, []);
 
-  const handleDrop = useCallback((targetIndex: number) => {
-    if (dragIndex === null || dragIndex === targetIndex) {
-      setDragIndex(null);
+  const handleBlockDrop = useCallback((targetIndex: number) => {
+    if (dragBlockIndex === null || dragBlockIndex === targetIndex) {
+      setDragBlockIndex(null);
       setDragOverIndex(null);
       return;
     }
     const newBlocks = [...blocks];
-    const [moved] = newBlocks.splice(dragIndex, 1);
+    const [moved] = newBlocks.splice(dragBlockIndex, 1);
     newBlocks.splice(targetIndex, 0, moved);
     onChange(newBlocks);
-    setDragIndex(null);
+    setDragBlockIndex(null);
     setDragOverIndex(null);
-  }, [dragIndex, blocks, onChange]);
+  }, [dragBlockIndex, blocks, onChange]);
 
-  const handleDragEnd = useCallback(() => {
-    setDragIndex(null);
+  const handleBlockDragEnd = useCallback(() => {
+    setDragBlockIndex(null);
     setDragOverIndex(null);
   }, []);
 
-  const blockTypes = channel === "website" ? WEBSITE_BLOCK_TYPES : APP_BLOCK_TYPES;
-
   return (
-    <div className="space-y-0" data-testid="visual-block-editor">
-      {blocks.length === 0 && (
-        <div className="border-2 border-dashed rounded-md p-8 text-center">
-          <Layout className="w-10 h-10 mx-auto text-muted-foreground/40 mb-3" />
-          <p className="text-sm font-medium mb-1">Start building your page</p>
-          <p className="text-xs text-muted-foreground mb-4">Add your first content block to get started</p>
-          <Button variant="outline" onClick={() => setShowBottomPalette(true)} data-testid="button-add-block">
-            <Plus className="w-4 h-4 mr-1.5" />Add Block
-          </Button>
+    <div className="flex gap-0 h-full" data-testid="visual-block-editor">
+      {showWidgetPanel && (
+        <div className="w-[200px] shrink-0 border-r bg-muted/5 flex flex-col">
+          <div className="p-3 border-b flex items-center justify-between gap-1">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <Layers className="w-3 h-3" />Widgets
+            </p>
+            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setShowWidgetPanel(false)}>
+              <PanelRightClose className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+          <div className="p-2 overflow-y-auto flex-1">
+            <WidgetPalette channel={channel} onAdd={handleAddBlock} />
+          </div>
+          <div className="p-2 border-t">
+            <p className="text-[10px] text-muted-foreground text-center">Drag or click to add</p>
+          </div>
         </div>
       )}
 
-      {blocks.map((block, index) => {
-        const info = getBlockInfo(block.type, channel);
-        const isExpanded = expandedBlocks.has(block.id);
-        const isDragging = dragIndex === index;
-        const isDragOver = dragOverIndex === index && dragIndex !== index;
+      <div className="flex-1 flex flex-col min-w-0">
+        {!showWidgetPanel && (
+          <div className="p-1.5 border-b flex items-center gap-1">
+            <Button variant="ghost" size="sm" onClick={() => setShowWidgetPanel(true)} className="h-7 text-xs">
+              <PanelRightOpen className="w-3.5 h-3.5 mr-1" />Widgets
+            </Button>
+          </div>
+        )}
 
-        return (
-          <div key={block.id}>
-            {index === 0 && <InsertPoint onInsert={(type) => handleInsertBlock(0, type)} channel={channel} />}
-            <div
-              className={`border rounded-md transition-all ${isDragging ? "opacity-50 scale-[0.98]" : ""} ${isDragOver ? "ring-2 ring-primary ring-offset-2" : ""} ${isExpanded ? "shadow-sm" : ""}`}
-              draggable
-              onDragStart={() => handleDragStart(index)}
-              onDragOver={(e) => handleDragOver(e, index)}
-              onDrop={() => handleDrop(index)}
-              onDragEnd={handleDragEnd}
-              data-testid={`block-${block.type}-${index}`}
-            >
-              <div
-                className={`flex items-center gap-2 px-3 py-2.5 cursor-pointer select-none rounded-t-md ${isExpanded ? "border-b" : "rounded-b-md"}`}
-                onClick={() => toggleExpand(block.id)}
-              >
-                <div className="cursor-grab active:cursor-grabbing p-0.5" onClick={(e) => e.stopPropagation()}>
-                  <GripVertical className="w-4 h-4 text-muted-foreground/40" />
-                </div>
-                <div className={`w-7 h-7 rounded-md ${BLOCK_COLORS[block.type] || "bg-slate-500"} flex items-center justify-center shrink-0`}>
-                  <info.icon className="w-3.5 h-3.5 text-white" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{info.label}</p>
-                  {!isExpanded && (
-                    <p className="text-[11px] text-muted-foreground truncate">{getBlockSummary(block)}</p>
+        <div className="flex-1 overflow-y-auto">
+          <div
+            className="min-h-full bg-muted/10"
+            onDragOver={(e) => {
+              if (e.dataTransfer.types.includes("block-type")) {
+                e.preventDefault();
+              }
+            }}
+            onDrop={(e) => {
+              const type = e.dataTransfer.getData("block-type");
+              if (type) {
+                handleAddBlock(type);
+              }
+            }}
+          >
+            {blocks.length === 0 ? (
+              <div className="flex items-center justify-center h-full min-h-[400px]">
+                <div className="text-center p-8">
+                  <div className="w-16 h-16 mx-auto rounded-2xl bg-muted/50 flex items-center justify-center mb-4">
+                    <Layout className="w-8 h-8 text-muted-foreground/40" />
+                  </div>
+                  <p className="text-sm font-medium mb-1">Start designing your page</p>
+                  <p className="text-xs text-muted-foreground mb-4">
+                    {showWidgetPanel ? "Drag a widget from the left panel or click one to add it" : "Open the widgets panel to start adding content"}
+                  </p>
+                  {!showWidgetPanel && (
+                    <Button variant="outline" size="sm" onClick={() => setShowWidgetPanel(true)} data-testid="button-add-block">
+                      <Plus className="w-3.5 h-3.5 mr-1.5" />Add Widget
+                    </Button>
                   )}
                 </div>
-                <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                  <Button variant="ghost" size="icon" onClick={() => handleMove(index, -1)} disabled={index === 0} data-testid={`block-move-up-${index}`} className="h-7 w-7">
-                    <ChevronUp className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button variant="ghost" size="icon" onClick={() => handleMove(index, 1)} disabled={index === blocks.length - 1} data-testid={`block-move-down-${index}`} className="h-7 w-7">
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button variant="ghost" size="icon" onClick={() => handleDuplicate(block)} className="h-7 w-7" data-testid={`block-duplicate-${index}`}>
-                    <Copy className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button variant="ghost" size="icon" onClick={() => handleDelete(block.id)} data-testid={`block-delete-${index}`} className="h-7 w-7">
-                    <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                  </Button>
-                  <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`} />
-                </div>
               </div>
-              {isExpanded && (
-                <div className="p-4">
-                  {getBlockEditor(block, handleBlockChange)}
-                </div>
-              )}
-            </div>
-            <InsertPoint onInsert={(type) => handleInsertBlock(index + 1, type)} channel={channel} />
-          </div>
-        );
-      })}
+            ) : (
+              <div className="border-b">
+                {blocks.map((block, index) => {
+                  const isSelected = block.id === selectedBlockId;
+                  const isDragging = dragBlockIndex === index;
+                  const isDragOver = dragOverIndex === index && dragBlockIndex !== index;
 
-      {blocks.length > 0 && (
-        <>
-          {showBottomPalette ? (
-            <div className="border rounded-md p-4 bg-muted/5">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <p className="text-sm font-medium">Choose a block type</p>
-                <Button variant="ghost" size="icon" onClick={() => setShowBottomPalette(false)} className="h-7 w-7">
-                  <X className="w-3.5 h-3.5" />
-                </Button>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {blockTypes.map((bt) => (
-                  <button
-                    key={bt.type}
-                    onClick={() => handleAddBlock(bt.type)}
-                    className="flex items-center gap-3 p-3 rounded-md text-left border bg-background hover:bg-accent transition-colors"
-                    data-testid={`add-block-${bt.type}`}
-                  >
-                    <div className={`w-9 h-9 rounded-md ${bt.color} flex items-center justify-center shrink-0`}>
-                      <bt.icon className="w-4 h-4 text-white" />
+                  return (
+                    <div key={block.id}>
+                      {index === 0 && (
+                        <CanvasInsertLine
+                          onInsert={(type) => handleInsertBlock(0, type)}
+                          onDragDrop={(type) => handleInsertBlock(0, type)}
+                          channel={channel}
+                        />
+                      )}
+                      <div
+                        className={`relative ${isDragging ? "opacity-40" : ""} ${isDragOver ? "ring-2 ring-primary ring-offset-2" : ""}`}
+                        draggable
+                        onDragStart={() => handleBlockDragStart(index)}
+                        onDragOver={(e) => handleBlockDragOver(e, index)}
+                        onDrop={() => handleBlockDrop(index)}
+                        onDragEnd={handleBlockDragEnd}
+                        data-testid={`block-${block.type}-${index}`}
+                      >
+                        {isSelected && (
+                          <BlockActionBar
+                            block={block}
+                            index={index}
+                            total={blocks.length}
+                            onMove={(dir) => handleMove(index, dir)}
+                            onDuplicate={() => handleDuplicate(block)}
+                            onDelete={() => handleDelete(block.id)}
+                          />
+                        )}
+                        <CanvasBlockPreview
+                          block={block}
+                          isSelected={isSelected}
+                          onClick={() => setSelectedBlockId(block.id)}
+                          onInlineEdit={(field, value) => handleInlineEdit(block.id, field, value)}
+                          channel={channel}
+                        />
+                      </div>
+                      <CanvasInsertLine
+                        onInsert={(type) => handleInsertBlock(index + 1, type)}
+                        onDragDrop={(type) => handleInsertBlock(index + 1, type)}
+                        channel={channel}
+                      />
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium">{bt.label}</p>
-                      <p className="text-[11px] text-muted-foreground leading-tight">{bt.description}</p>
-                    </div>
-                  </button>
-                ))}
+                  );
+                })}
               </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {selectedBlock && (
+        <div className="w-[280px] shrink-0 border-l bg-background flex flex-col">
+          <div className="p-3 border-b flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className={`w-6 h-6 rounded ${BLOCK_COLORS[selectedBlock.type] || "bg-slate-500"} flex items-center justify-center shrink-0`}>
+                {(() => {
+                  const info = getBlockInfo(selectedBlock.type, channel);
+                  return <info.icon className="w-3 h-3 text-white" />;
+                })()}
+              </div>
+              <p className="text-sm font-medium truncate">
+                {getBlockInfo(selectedBlock.type, channel).label}
+              </p>
             </div>
-          ) : (
-            <Button variant="outline" className="w-full border-dashed h-12" onClick={() => setShowBottomPalette(true)} data-testid="button-add-block">
-              <Plus className="w-4 h-4 mr-2" />
-              Add Block
+            <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => setSelectedBlockId(null)}>
+              <X className="w-3.5 h-3.5" />
             </Button>
-          )}
-        </>
+          </div>
+          <div className="flex-1 overflow-y-auto p-3">
+            {getBlockEditor(selectedBlock, handleBlockChange)}
+          </div>
+        </div>
       )}
     </div>
   );
@@ -1063,122 +1428,121 @@ export function WebsiteBlocksPreview({ blocks }: { blocks: ContentBlock[] }) {
           <p className="text-sm">Add blocks to see preview</p>
         </div>
       )}
-      {blocks.map((block) => (
-        <WebsiteBlockPreviewItem key={block.id} block={block} />
-      ))}
+      {blocks.map((block) => {
+        const padding = PADDING_CLASSES[block.padding || "md"] || "p-6";
+        if (block.type === "hero") {
+          return (
+            <div key={block.id} className={`${padding} text-center text-white`} style={{ backgroundColor: block.bgColor || "#1e40af", textAlign: (block.textAlign as any) || "center" }}>
+              <h1 className="text-2xl font-bold mb-2">{block.title || "Hero Title"}</h1>
+              <p className="text-sm opacity-90 mb-4">{block.subtitle}</p>
+              {block.ctaText && <span className="inline-block bg-white text-black px-4 py-1.5 rounded-md text-sm font-medium">{block.ctaText}</span>}
+            </div>
+          );
+        }
+        if (block.type === "features") {
+          const cols = block.columns === "4" ? "grid-cols-4" : block.columns === "2" ? "grid-cols-2" : "grid-cols-3";
+          return (
+            <div key={block.id} className={padding}>
+              {block.title && <h2 className="text-lg font-semibold mb-4 text-center">{block.title}</h2>}
+              <div className={`grid ${cols} gap-3`}>
+                {(block.items || []).map((item: string, i: number) => (
+                  <div key={i} className="flex items-center gap-2 p-2 rounded-md bg-muted/30">
+                    <Sparkles className="w-4 h-4 text-primary shrink-0" />
+                    <span className="text-sm">{item}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        }
+        if (block.type === "stats") {
+          return (
+            <div key={block.id} className={`${padding} bg-muted/20`} style={block.bgColor ? { backgroundColor: block.bgColor } : undefined}>
+              <div className="flex justify-around gap-4 flex-wrap">
+                {(block.items || []).map((item: any, i: number) => (
+                  <div key={i} className="text-center">
+                    <p className="text-xl font-bold">{item.value}</p>
+                    <p className="text-xs text-muted-foreground">{item.label}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        }
+        if (block.type === "text") {
+          return (
+            <div key={block.id} className={padding} style={{ textAlign: (block.textAlign as any) || "left" }}>
+              {block.title && <h2 className="text-lg font-semibold mb-2">{block.title}</h2>}
+              {block.body && <p className="text-sm text-muted-foreground leading-relaxed">{block.body}</p>}
+              {block.lastUpdated && <p className="text-xs text-muted-foreground mt-2">Last updated: {block.lastUpdated}</p>}
+            </div>
+          );
+        }
+        if (block.type === "faq") {
+          return (
+            <div key={block.id} className={padding}>
+              {block.title && <h2 className="text-lg font-semibold mb-4">{block.title}</h2>}
+              <div className="space-y-3">
+                {(block.items || []).map((item: any, i: number) => (
+                  <div key={i} className="border rounded-md p-3">
+                    <p className="text-sm font-medium mb-1">{item.q}</p>
+                    <p className="text-xs text-muted-foreground">{item.a}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        }
+        if (block.type === "contact") {
+          return (
+            <div key={block.id} className={padding}>
+              {block.title && <h2 className="text-lg font-semibold mb-3">{block.title}</h2>}
+              <div className="space-y-1 text-sm">
+                {block.email && <p>{block.email}</p>}
+                {block.phone && <p>{block.phone}</p>}
+                {block.address && <p className="text-muted-foreground">{block.address}</p>}
+              </div>
+              {block.showContactForm && (
+                <div className="mt-4 space-y-2">
+                  <div className="h-8 bg-muted rounded-md" />
+                  <div className="h-8 bg-muted rounded-md" />
+                  <div className="h-16 bg-muted rounded-md" />
+                  <div className="h-8 bg-primary/20 rounded-md w-24" />
+                </div>
+              )}
+            </div>
+          );
+        }
+        if (block.type === "plans") {
+          return (
+            <div key={block.id} className={`${padding} text-center`}>
+              {block.title && <h2 className="text-lg font-semibold mb-1">{block.title}</h2>}
+              {block.subtitle && <p className="text-sm text-muted-foreground mb-4">{block.subtitle}</p>}
+              {block.showPlansGrid && (
+                <div className="grid grid-cols-3 gap-2">
+                  {["Basic", "Standard", "Premium"].map((name) => (
+                    <div key={name} className="border rounded-md p-3">
+                      <p className="text-sm font-medium">{name}</p>
+                      <p className="text-xs text-muted-foreground">from plans DB</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {block.footnote && <p className="text-xs text-muted-foreground mt-3">{block.footnote}</p>}
+            </div>
+          );
+        }
+        if (block.type === "cta") {
+          return (
+            <div key={block.id} className={`${padding} text-white`} style={{ backgroundColor: block.bgColor || "#7c3aed", textAlign: (block.textAlign as any) || "center" }}>
+              <h2 className="text-lg font-bold mb-1">{block.title}</h2>
+              <p className="text-sm opacity-90 mb-3">{block.subtitle}</p>
+              {block.ctaText && <span className="inline-block bg-white text-black px-4 py-1.5 rounded-md text-sm font-medium">{block.ctaText}</span>}
+            </div>
+          );
+        }
+        return <div key={block.id} className="p-4 text-sm text-muted-foreground">Unknown: {block.type}</div>;
+      })}
     </div>
   );
-}
-
-function WebsiteBlockPreviewItem({ block }: { block: ContentBlock }) {
-  switch (block.type) {
-    case "hero":
-      return (
-        <div className="p-8 text-center text-white" style={{ backgroundColor: block.bgColor || "#1e40af" }}>
-          <h1 className="text-2xl font-bold mb-2">{block.title || "Hero Title"}</h1>
-          <p className="text-sm opacity-90 mb-4">{block.subtitle}</p>
-          {block.ctaText && (
-            <span className="inline-block bg-white text-black px-4 py-1.5 rounded-md text-sm font-medium">{block.ctaText}</span>
-          )}
-        </div>
-      );
-    case "features":
-      return (
-        <div className="p-6">
-          {block.title && <h2 className="text-lg font-semibold mb-4 text-center">{block.title}</h2>}
-          <div className="grid grid-cols-2 gap-3">
-            {(block.items || []).map((item: string, i: number) => (
-              <div key={i} className="flex items-center gap-2 p-2 rounded-md bg-muted/30">
-                <Sparkles className="w-4 h-4 text-primary shrink-0" />
-                <span className="text-sm">{item}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-    case "stats":
-      return (
-        <div className="p-6 bg-muted/20">
-          <div className="flex justify-around gap-4 flex-wrap">
-            {(block.items || []).map((item: any, i: number) => (
-              <div key={i} className="text-center">
-                <p className="text-xl font-bold">{item.value}</p>
-                <p className="text-xs text-muted-foreground">{item.label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-    case "text":
-      return (
-        <div className="p-6">
-          {block.title && <h2 className="text-lg font-semibold mb-2">{block.title}</h2>}
-          {block.body && <p className="text-sm text-muted-foreground leading-relaxed">{block.body}</p>}
-          {block.lastUpdated && <p className="text-xs text-muted-foreground mt-2">Last updated: {block.lastUpdated}</p>}
-        </div>
-      );
-    case "faq":
-      return (
-        <div className="p-6">
-          {block.title && <h2 className="text-lg font-semibold mb-4">{block.title}</h2>}
-          <div className="space-y-3">
-            {(block.items || []).map((item: any, i: number) => (
-              <div key={i} className="border rounded-md p-3">
-                <p className="text-sm font-medium mb-1">{item.q}</p>
-                <p className="text-xs text-muted-foreground">{item.a}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-    case "contact":
-      return (
-        <div className="p-6">
-          {block.title && <h2 className="text-lg font-semibold mb-3">{block.title}</h2>}
-          <div className="space-y-1 text-sm">
-            {block.email && <p>{block.email}</p>}
-            {block.phone && <p>{block.phone}</p>}
-            {block.address && <p className="text-muted-foreground">{block.address}</p>}
-          </div>
-          {block.showContactForm && (
-            <div className="mt-4 space-y-2">
-              <div className="h-8 bg-muted rounded-md" />
-              <div className="h-8 bg-muted rounded-md" />
-              <div className="h-16 bg-muted rounded-md" />
-              <div className="h-8 bg-primary/20 rounded-md w-24" />
-            </div>
-          )}
-        </div>
-      );
-    case "plans":
-      return (
-        <div className="p-6 text-center">
-          {block.title && <h2 className="text-lg font-semibold mb-1">{block.title}</h2>}
-          {block.subtitle && <p className="text-sm text-muted-foreground mb-4">{block.subtitle}</p>}
-          {block.showPlansGrid && (
-            <div className="grid grid-cols-3 gap-2">
-              {["Basic", "Standard", "Premium"].map((name) => (
-                <div key={name} className="border rounded-md p-3">
-                  <p className="text-sm font-medium">{name}</p>
-                  <p className="text-xs text-muted-foreground">from plans DB</p>
-                </div>
-              ))}
-            </div>
-          )}
-          {block.footnote && <p className="text-xs text-muted-foreground mt-3">{block.footnote}</p>}
-        </div>
-      );
-    case "cta":
-      return (
-        <div className="p-8 bg-primary/5 text-center">
-          <h2 className="text-lg font-bold mb-1">{block.title}</h2>
-          <p className="text-sm text-muted-foreground mb-3">{block.subtitle}</p>
-          {block.ctaText && (
-            <span className="inline-block bg-primary text-primary-foreground px-4 py-1.5 rounded-md text-sm font-medium">{block.ctaText}</span>
-          )}
-        </div>
-      );
-    default:
-      return <div className="p-4 text-sm text-muted-foreground">Unknown block: {block.type}</div>;
-  }
 }
