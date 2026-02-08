@@ -2092,6 +2092,133 @@ export async function registerRoutes(
     res.json(updated);
   });
 
+  app.get("/api/cms/preview/:id", requireAuth, async (req, res) => {
+    const page = await storage.getCmsPage(req.params.id);
+    if (!page) return res.status(404).send("Page not found");
+    const env = (req.query.env as string) || "draft";
+    let content: any = page.draftContent;
+    if (env === "test") content = page.testContent || page.draftContent;
+    if (env === "production") content = page.productionContent || page.testContent || page.draftContent;
+
+    if (typeof content === "string") {
+      try { content = JSON.parse(content); } catch { content = {}; }
+    }
+
+    let blocks: any[] = content?.blocks || [];
+    if (blocks.length === 0 && content && typeof content === "object") {
+      if (content.title || content.subtitle || content.ctaText) {
+        blocks.push({ type: "hero", title: content.title || "", subtitle: content.subtitle || "", ctaText: content.ctaText || "", ctaLink: content.ctaLink || "", bgColor: "#1e40af" });
+      }
+      if (content.body && !content.showContactForm) {
+        blocks.push({ type: "text", title: content.title || "", body: content.body || "", lastUpdated: content.lastUpdated || "" });
+      }
+      if (content.sections) {
+        for (const section of content.sections) {
+          if (section.type === "features") blocks.push({ type: "features", title: section.title || "", items: section.items || [] });
+          if (section.type === "stats") blocks.push({ type: "stats", items: section.items || [] });
+        }
+      }
+      if (content.showPlansGrid) blocks.push({ type: "plans", title: content.title || "", subtitle: content.subtitle || "", showPlansGrid: true, footnote: content.footnote || "" });
+      if (content.showContactForm || content.email) blocks.push({ type: "contact", title: content.title || "", email: content.email || "", phone: content.phone || "", address: content.address || "", showContactForm: content.showContactForm || false });
+      if (content.items && content.items[0]?.q) blocks.push({ type: "faq", title: content.title || "", items: content.items });
+    }
+    const envLabel = env === "production" ? "Production" : env === "test" ? "Test" : "Draft";
+
+    function renderBlock(block: any): string {
+      switch (block.type) {
+        case "hero":
+          return `<div style="background:${block.bgColor || '#1e40af'};color:#fff;padding:60px 40px;text-align:center">
+            <h1 style="font-size:2.5rem;font-weight:700;margin:0 0 12px">${esc(block.title)}</h1>
+            <p style="font-size:1.1rem;opacity:.9;margin:0 0 24px">${esc(block.subtitle || '')}</p>
+            ${block.ctaText ? `<a href="${esc(block.ctaLink || '#')}" style="display:inline-block;background:#fff;color:#000;padding:10px 28px;border-radius:6px;text-decoration:none;font-weight:600">${esc(block.ctaText)}</a>` : ''}
+          </div>`;
+        case "features":
+          return `<div style="padding:40px;max-width:900px;margin:0 auto">
+            ${block.title ? `<h2 style="font-size:1.5rem;font-weight:600;text-align:center;margin:0 0 24px">${esc(block.title)}</h2>` : ''}
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px">
+              ${(block.items || []).map((item: string) => `<div style="padding:16px;background:#f8fafc;border-radius:8px;display:flex;align-items:center;gap:10px"><span style="color:#2563eb;font-size:1.2rem">&#10003;</span><span>${esc(item)}</span></div>`).join('')}
+            </div>
+          </div>`;
+        case "stats":
+          return `<div style="padding:40px;background:#f8fafc;text-align:center">
+            <div style="display:flex;justify-content:center;gap:48px;flex-wrap:wrap">
+              ${(block.items || []).map((item: any) => `<div><div style="font-size:2rem;font-weight:700;color:#1e40af">${esc(item.value)}</div><div style="color:#64748b;font-size:.9rem">${esc(item.label)}</div></div>`).join('')}
+            </div>
+          </div>`;
+        case "text":
+          return `<div style="padding:40px;max-width:800px;margin:0 auto">
+            ${block.title ? `<h2 style="font-size:1.5rem;font-weight:600;margin:0 0 16px">${esc(block.title)}</h2>` : ''}
+            ${block.body ? `<p style="color:#475569;line-height:1.7">${esc(block.body)}</p>` : ''}
+            ${block.lastUpdated ? `<p style="color:#94a3b8;font-size:.8rem;margin-top:12px">Last updated: ${esc(block.lastUpdated)}</p>` : ''}
+          </div>`;
+        case "faq":
+          return `<div style="padding:40px;max-width:800px;margin:0 auto">
+            ${block.title ? `<h2 style="font-size:1.5rem;font-weight:600;margin:0 0 24px">${esc(block.title)}</h2>` : ''}
+            ${(block.items || []).map((item: any) => `<div style="border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:12px"><div style="font-weight:600;margin-bottom:6px">${esc(item.q)}</div><div style="color:#64748b">${esc(item.a)}</div></div>`).join('')}
+          </div>`;
+        case "contact":
+          return `<div style="padding:40px;max-width:600px;margin:0 auto">
+            ${block.title ? `<h2 style="font-size:1.5rem;font-weight:600;margin:0 0 16px">${esc(block.title)}</h2>` : ''}
+            <div style="margin-bottom:16px;color:#475569">
+              ${block.email ? `<p style="margin:4px 0">${esc(block.email)}</p>` : ''}
+              ${block.phone ? `<p style="margin:4px 0">${esc(block.phone)}</p>` : ''}
+              ${block.address ? `<p style="margin:4px 0;color:#94a3b8">${esc(block.address)}</p>` : ''}
+            </div>
+            ${block.showContactForm ? `<div style="margin-top:24px"><input type="text" placeholder="Your Name" style="width:100%;padding:10px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:10px;box-sizing:border-box"><input type="email" placeholder="Your Email" style="width:100%;padding:10px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:10px;box-sizing:border-box"><textarea placeholder="Your Message" rows="4" style="width:100%;padding:10px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:10px;box-sizing:border-box;resize:vertical"></textarea><button style="background:#1e40af;color:#fff;border:none;padding:10px 24px;border-radius:6px;cursor:pointer;font-weight:600">Send Message</button></div>` : ''}
+          </div>`;
+        case "plans":
+          return `<div style="padding:40px;text-align:center">
+            ${block.title ? `<h2 style="font-size:1.5rem;font-weight:600;margin:0 0 8px">${esc(block.title)}</h2>` : ''}
+            ${block.subtitle ? `<p style="color:#64748b;margin:0 0 24px">${esc(block.subtitle)}</p>` : ''}
+            ${block.showPlansGrid ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:700px;margin:0 auto">${["Basic","Standard","Premium"].map(n => `<div style="border:1px solid #e2e8f0;border-radius:8px;padding:24px"><h3 style="margin:0 0 8px">${n}</h3><p style="color:#64748b;font-size:.9rem">Dynamic pricing</p></div>`).join('')}</div>` : ''}
+            ${block.footnote ? `<p style="color:#94a3b8;font-size:.8rem;margin-top:20px">${esc(block.footnote)}</p>` : ''}
+          </div>`;
+        case "cta":
+          return `<div style="padding:48px 40px;background:linear-gradient(135deg,#1e40af,#7c3aed);text-align:center;color:#fff">
+            <h2 style="font-size:1.8rem;font-weight:700;margin:0 0 8px">${esc(block.title || '')}</h2>
+            <p style="opacity:.9;margin:0 0 20px">${esc(block.subtitle || '')}</p>
+            ${block.ctaText ? `<a href="${esc(block.ctaLink || '#')}" style="display:inline-block;background:#fff;color:#1e40af;padding:12px 32px;border-radius:6px;text-decoration:none;font-weight:600">${esc(block.ctaText)}</a>` : ''}
+          </div>`;
+        default:
+          return `<div style="padding:20px;color:#94a3b8">Block: ${esc(block.type)}</div>`;
+      }
+    }
+
+    function esc(s: string): string {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    const blocksHtml = blocks.map(renderBlock).join('');
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${esc(page.name)} — ${envLabel} Preview</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1e293b; }
+    .env-bar { background: ${env === 'production' ? '#16a34a' : env === 'test' ? '#d97706' : '#6366f1'}; color: #fff; padding: 8px 20px; font-size: .85rem; display: flex; align-items: center; gap: 8px; }
+    .env-bar span { font-weight: 600; }
+    nav { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 16px 40px; display: flex; align-items: center; justify-content: space-between; }
+    nav .logo { font-weight: 700; font-size: 1.2rem; color: #1e40af; }
+    nav .links { display: flex; gap: 24px; }
+    nav .links a { text-decoration: none; color: #475569; font-size: .9rem; }
+    footer { background: #1e293b; color: #94a3b8; padding: 32px 40px; text-align: center; font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <div class="env-bar"><span>${envLabel} Preview</span> — ${esc(page.name)} (/${esc(page.slug)})</div>
+  <nav><div class="logo">MVNO Network</div><div class="links"><a href="#">Home</a><a href="#">Plans</a><a href="#">About</a><a href="#">Contact</a></div></nav>
+  <main>${blocksHtml || '<div style="padding:80px 40px;text-align:center;color:#94a3b8"><h2>No content blocks</h2><p>Add blocks in the visual editor to see them here.</p></div>'}</main>
+  <footer>&copy; ${new Date().getFullYear()} MVNO Network. All rights reserved.</footer>
+</body>
+</html>`;
+    res.setHeader('Content-Type', 'text/html');
+    res.send(html);
+  });
+
   app.post("/api/cms/seed", requireAdmin, async (req, res) => {
     const existing = await storage.getCmsPages();
     if (existing.length > 0) return res.json({ message: "CMS pages already seeded", count: existing.length });

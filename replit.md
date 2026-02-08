@@ -23,7 +23,7 @@ Key architectural decisions and features include:
 - **Comprehensive Customer Detail Page**: A 3-column layout with tabbed views for customer summary, account details, number details, account history, payment details, and agent comments.
 - **Dashboard Analytics**: Features KPI cards (Active Subscriptions, Conversion Rate, Open/Blocked Orders), recent activity timelines, top-selling plans, and SIM inventory tracking.
 - **Configurable Settings**: A redesigned settings page with categorized configuration options for various aspects like Payments, Billing, Integrations, Branding, and CMS.
-- **Content Management System (CMS)**: Manages website and app content with draft, test, and production deployment pipelines, version control, and a JSON editor with visual preview.
+- **Content Management System (CMS)**: Visual block-based builder for website and app content. Website pages use a block editor (Hero, Features, Stats, Text, FAQ, Contact, Plans, CTA) with inline preview and "Preview in New Tab" as standalone HTML. App pages use a visual editor with phone frame mockup preview. Supports draft/test/production deployment pipeline, version control, raw JSON toggle for advanced users.
 
 ## External Dependencies
 - **PostgreSQL**: Relational database for all persistent data.

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -11,13 +11,19 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Globe, Smartphone, FileText, ChevronLeft, Rocket, TestTube, Eye,
   Clock, History, RotateCcw, Plus, Trash2, Search, Edit3, Save,
   CheckCircle2, AlertCircle, Layout, Shield, HelpCircle, Scale,
-  Bell, Navigation, User, ShoppingBag
+  Bell, Navigation, User, ShoppingBag, ExternalLink, Code2, Blocks
 } from "lucide-react";
 import type { CmsPage, CmsVersion } from "@shared/schema";
+import {
+  VisualBlockEditor, AppPhonePreview, WebsiteBlocksPreview,
+  contentToBlocks, blocksToContent,
+  type ContentBlock
+} from "@/components/cms-visual-builder";
 
 const categoryIcons: Record<string, any> = {
   landing: Layout,
@@ -50,7 +56,9 @@ export default function CmsPage() {
   const [selectedPageId, setSelectedPageId] = useState<string | null>(null);
   const [channelFilter, setChannelFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
-  const [editingContent, setEditingContent] = useState<any>(null);
+  const [blocks, setBlocks] = useState<ContentBlock[]>([]);
+  const [editorMode, setEditorMode] = useState<"visual" | "code">("visual");
+  const [rawJson, setRawJson] = useState("");
   const [previewEnv, setPreviewEnv] = useState<"draft" | "test" | "production">("draft");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showVersionDialog, setShowVersionDialog] = useState(false);
@@ -70,6 +78,17 @@ export default function CmsPage() {
     queryKey: [`/api/cms/pages/${selectedPageId}/versions`],
     enabled: !!selectedPageId,
   });
+
+  useEffect(() => {
+    if (selectedPage) {
+      const content = typeof selectedPage.draftContent === "string"
+        ? (() => { try { return JSON.parse(selectedPage.draftContent as string); } catch { return {}; } })()
+        : selectedPage.draftContent || {};
+      const parsed = contentToBlocks(content, selectedPage.channel);
+      setBlocks(parsed);
+      setRawJson(JSON.stringify(blocksToContent(parsed), null, 2));
+    }
+  }, [selectedPage?.id]);
 
   const seedMutation = useMutation({
     mutationFn: () => apiRequest("POST", "/api/cms/seed"),
@@ -128,7 +147,7 @@ export default function CmsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/pages"] });
       setSelectedPageId(null);
-      setEditingContent(null);
+      setBlocks([]);
       toast({ title: "Page deleted" });
     },
   });
@@ -142,12 +161,6 @@ export default function CmsPage() {
   const websitePages = filteredPages.filter((p) => p.channel === "website");
   const appPages = filteredPages.filter((p) => p.channel === "app");
 
-  const getEnvContent = (page: CmsPage, env: string) => {
-    if (env === "draft") return page.draftContent;
-    if (env === "test") return page.testContent;
-    return page.productionContent;
-  };
-
   const getStatusBadges = (page: CmsPage) => {
     const badges = [];
     badges.push(<Badge key="draft" variant="outline" className="text-xs">Draft</Badge>);
@@ -158,26 +171,71 @@ export default function CmsPage() {
 
   const handleSelectPage = (page: CmsPage) => {
     setSelectedPageId(page.id);
-    setEditingContent(typeof page.draftContent === "object" ? JSON.stringify(page.draftContent, null, 2) : String(page.draftContent || "{}"));
+    setEditorMode("visual");
     setPreviewEnv("draft");
+  };
+
+  const handleSaveDraft = () => {
+    if (!selectedPage) return;
+    if (editorMode === "code") {
+      try {
+        const parsed = JSON.parse(rawJson);
+        saveDraftMutation.mutate({ id: selectedPage.id, content: parsed });
+        const newBlocks = contentToBlocks(parsed, selectedPage.channel);
+        setBlocks(newBlocks);
+      } catch {
+        toast({ title: "Invalid JSON", variant: "destructive" });
+      }
+    } else {
+      const content = blocksToContent(blocks);
+      saveDraftMutation.mutate({ id: selectedPage.id, content });
+      setRawJson(JSON.stringify(content, null, 2));
+    }
+  };
+
+  const handleBlocksChange = (newBlocks: ContentBlock[]) => {
+    setBlocks(newBlocks);
+    setRawJson(JSON.stringify(blocksToContent(newBlocks), null, 2));
+  };
+
+  const handleEditorModeSwitch = (mode: "visual" | "code") => {
+    if (mode === "code") {
+      setRawJson(JSON.stringify(blocksToContent(blocks), null, 2));
+    } else {
+      try {
+        const parsed = JSON.parse(rawJson);
+        const newBlocks = parsed.blocks || contentToBlocks(parsed, selectedPage?.channel || "website");
+        setBlocks(newBlocks);
+      } catch {
+        toast({ title: "Cannot switch: invalid JSON in editor", variant: "destructive" });
+        return;
+      }
+    }
+    setEditorMode(mode);
+  };
+
+  const handleOpenPreview = () => {
+    if (!selectedPage) return;
+    window.open(`/api/cms/preview/${selectedPage.id}?env=${previewEnv}`, '_blank');
   };
 
   const testVersions = versions.filter((v) => v.environment === "test");
   const prodVersions = versions.filter((v) => v.environment === "production");
 
   if (selectedPage && selectedPageId) {
-    const previewContent = getEnvContent(selectedPage, previewEnv);
+    const isWebsite = selectedPage.channel === "website";
+    const isApp = selectedPage.channel === "app";
 
     return (
-      <div className="p-4 lg:p-6 space-y-4 max-w-[1400px] mx-auto" data-testid="cms-editor">
+      <div className="p-4 lg:p-6 space-y-4 max-w-[1600px] mx-auto" data-testid="cms-editor">
         <div className="flex items-center gap-3 flex-wrap">
-          <Button variant="ghost" size="icon" onClick={() => { setSelectedPageId(null); setEditingContent(null); }} data-testid="button-back-cms">
+          <Button variant="ghost" size="icon" onClick={() => { setSelectedPageId(null); setBlocks([]); }} data-testid="button-back-cms">
             <ChevronLeft />
           </Button>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl font-semibold truncate">{selectedPage.name}</h1>
-              {selectedPage.channel === "website" ? <Globe className="w-4 h-4 text-muted-foreground" /> : <Smartphone className="w-4 h-4 text-muted-foreground" />}
+              {isWebsite ? <Globe className="w-4 h-4 text-muted-foreground" /> : <Smartphone className="w-4 h-4 text-muted-foreground" />}
               <Badge variant="outline" className="text-xs capitalize">{selectedPage.category}</Badge>
             </div>
             <p className="text-sm text-muted-foreground">/{selectedPage.slug}</p>
@@ -187,204 +245,207 @@ export default function CmsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          <div className="space-y-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-                <CardTitle className="text-base">Content Editor</CardTitle>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    try {
-                      const parsed = JSON.parse(editingContent);
-                      saveDraftMutation.mutate({ id: selectedPage.id, content: parsed });
-                    } catch {
-                      toast({ title: "Invalid JSON content", variant: "destructive" });
-                    }
-                  }}
-                  disabled={saveDraftMutation.isPending}
-                  data-testid="button-save-draft"
-                >
-                  <Save className="w-4 h-4 mr-1" />
-                  Save Draft
-                </Button>
-              </CardHeader>
-              <CardContent>
-                <Textarea
-                  value={editingContent || ""}
-                  onChange={(e) => setEditingContent(e.target.value)}
-                  className="font-mono text-sm min-h-[400px] resize-y"
-                  data-testid="textarea-content-editor"
-                />
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Deploy</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div>
-                  <Label className="text-sm text-muted-foreground mb-1 block">Deploy Note (optional)</Label>
-                  <Input
-                    value={deployNote}
-                    onChange={(e) => setDeployNote(e.target.value)}
-                    placeholder="e.g., Updated hero section copy"
-                    data-testid="input-deploy-note"
-                  />
-                </div>
-                <div className="flex gap-2 flex-wrap">
-                  <Button
-                    variant="outline"
-                    onClick={() => deployMutation.mutate({ id: selectedPage.id, env: "test", note: deployNote })}
-                    disabled={deployMutation.isPending}
-                    data-testid="button-deploy-test"
-                  >
-                    <TestTube className="w-4 h-4 mr-1" />
-                    Deploy to Test
-                  </Button>
-                  <Button
-                    onClick={() => deployMutation.mutate({ id: selectedPage.id, env: "production", note: deployNote })}
-                    disabled={deployMutation.isPending || !selectedPage.testContent}
-                    data-testid="button-deploy-production"
-                  >
-                    <Rocket className="w-4 h-4 mr-1" />
-                    Deploy to Production
-                  </Button>
-                </div>
-                {!selectedPage.testContent && (
-                  <p className="text-xs text-muted-foreground flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" />
-                    Deploy to Test first before promoting to Production
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <History className="w-4 h-4" />
-                  Version History
-                </CardTitle>
-                <Button variant="outline" size="sm" onClick={() => setShowVersionDialog(true)} data-testid="button-view-versions">
-                  View All ({versions.length})
-                </Button>
-              </CardHeader>
-              <CardContent>
-                {versions.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No deployments yet. Deploy to Test or Production to create version history.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {versions.slice(0, 3).map((v) => (
-                      <div key={v.id} className="flex items-center justify-between gap-2 p-2 rounded-md border text-sm">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Badge variant={v.environment === "production" ? "default" : "secondary"} className="text-xs capitalize shrink-0">
-                            {v.environment === "production" ? "Prod" : "Test"} v{v.versionNumber}
-                          </Badge>
-                          <span className="truncate text-muted-foreground">{v.note}</span>
-                        </div>
-                        <span className="text-xs text-muted-foreground shrink-0">{formatTimeAgo(v.createdAt)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Button
+              variant={editorMode === "visual" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleEditorModeSwitch("visual")}
+              data-testid="button-mode-visual"
+            >
+              <Blocks className="w-4 h-4 mr-1" />
+              Visual Builder
+            </Button>
+            <Button
+              variant={editorMode === "code" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleEditorModeSwitch("code")}
+              data-testid="button-mode-code"
+            >
+              <Code2 className="w-4 h-4 mr-1" />
+              Raw JSON
+            </Button>
           </div>
-
-          <div className="space-y-4">
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <Eye className="w-4 h-4" />
-                    Preview
-                  </CardTitle>
-                  <Tabs value={previewEnv} onValueChange={(v) => setPreviewEnv(v as any)}>
-                    <TabsList>
-                      <TabsTrigger value="draft" data-testid="tab-preview-draft">
-                        <Edit3 className="w-3 h-3 mr-1" />Draft
-                      </TabsTrigger>
-                      <TabsTrigger value="test" disabled={!selectedPage.testContent} data-testid="tab-preview-test">
-                        <TestTube className="w-3 h-3 mr-1" />Test
-                      </TabsTrigger>
-                      <TabsTrigger value="production" disabled={!selectedPage.productionContent} data-testid="tab-preview-production">
-                        <Rocket className="w-3 h-3 mr-1" />Live
-                      </TabsTrigger>
-                    </TabsList>
-                  </Tabs>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="border rounded-md p-4 bg-muted/30 min-h-[400px]" data-testid="preview-panel">
-                  {previewEnv !== "draft" && (
-                    <div className={`mb-3 p-2 rounded text-xs flex items-center gap-1 ${previewEnv === "test" ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-green-500/10 text-green-700 dark:text-green-400"}`}>
-                      {previewEnv === "test" ? <TestTube className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
-                      {previewEnv === "test" ? "Test Environment Preview" : "Production (Live) Content"}
-                      {previewEnv === "test" && selectedPage.testDeployedAt && <span className="ml-auto">{formatTimeAgo(selectedPage.testDeployedAt)}</span>}
-                      {previewEnv === "production" && selectedPage.productionDeployedAt && <span className="ml-auto">{formatTimeAgo(selectedPage.productionDeployedAt)}</span>}
-                    </div>
-                  )}
-                  <ContentPreview content={previewContent} page={selectedPage} />
-                </div>
-              </CardContent>
-            </Card>
-
-            <div className="flex gap-2 flex-wrap">
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-destructive"
-                onClick={() => {
-                  if (confirm("Are you sure you want to delete this page? All versions will be lost.")) {
-                    deletePageMutation.mutate(selectedPage.id);
-                  }
-                }}
-                data-testid="button-delete-page"
-              >
-                <Trash2 className="w-4 h-4 mr-1" />
-                Delete Page
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button size="sm" onClick={handleSaveDraft} disabled={saveDraftMutation.isPending} data-testid="button-save-draft">
+              <Save className="w-4 h-4 mr-1" />
+              Save Draft
+            </Button>
+            {isWebsite && (
+              <Button variant="outline" size="sm" onClick={handleOpenPreview} data-testid="button-preview-tab">
+                <ExternalLink className="w-4 h-4 mr-1" />
+                Preview in New Tab
               </Button>
-            </div>
+            )}
           </div>
         </div>
 
-        <Dialog open={showVersionDialog} onOpenChange={setShowVersionDialog}>
-          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Version History — {selectedPage.name}</DialogTitle>
-            </DialogHeader>
-            <Tabs defaultValue="test">
-              <TabsList className="mb-3">
-                <TabsTrigger value="test">Test ({testVersions.length}/5)</TabsTrigger>
-                <TabsTrigger value="production">Production ({prodVersions.length}/5)</TabsTrigger>
-              </TabsList>
-              <TabsContent value="test">
-                {testVersions.length === 0 ? (
-                  <p className="text-sm text-muted-foreground p-4 text-center">No test versions yet</p>
-                ) : (
-                  <div className="space-y-2">
-                    {testVersions.map((v) => (
-                      <VersionRow key={v.id} version={v} onRestore={() => restoreMutation.mutate({ pageId: selectedPage.id, versionId: v.id })} isRestoring={restoreMutation.isPending} />
-                    ))}
+        {isApp ? (
+          <div className="grid grid-cols-1 xl:grid-cols-[1fr,380px] gap-4">
+            <div className="space-y-4">
+              {editorMode === "visual" ? (
+                <ScrollArea className="max-h-[calc(100vh-260px)]">
+                  <VisualBlockEditor blocks={blocks} onChange={handleBlocksChange} channel="app" />
+                </ScrollArea>
+              ) : (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm">Raw JSON Editor</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Textarea
+                      value={rawJson}
+                      onChange={(e) => setRawJson(e.target.value)}
+                      className="font-mono text-sm min-h-[400px] resize-y"
+                      data-testid="textarea-content-editor"
+                    />
+                  </CardContent>
+                </Card>
+              )}
+              <DeploySection
+                page={selectedPage}
+                deployNote={deployNote}
+                setDeployNote={setDeployNote}
+                deployMutation={deployMutation}
+              />
+              <VersionSection
+                versions={versions}
+                testVersions={testVersions}
+                prodVersions={prodVersions}
+                selectedPage={selectedPage}
+                showVersionDialog={showVersionDialog}
+                setShowVersionDialog={setShowVersionDialog}
+                restoreMutation={restoreMutation}
+              />
+              <div className="flex gap-2 flex-wrap">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive"
+                  onClick={() => {
+                    if (confirm("Are you sure you want to delete this page? All versions will be lost.")) {
+                      deletePageMutation.mutate(selectedPage.id);
+                    }
+                  }}
+                  data-testid="button-delete-page"
+                >
+                  <Trash2 className="w-4 h-4 mr-1" />
+                  Delete Page
+                </Button>
+              </div>
+            </div>
+            <div className="space-y-4">
+              <div className="sticky top-4">
+                <p className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
+                  <Smartphone className="w-4 h-4" />App Preview
+                </p>
+                <AppPhonePreview blocks={blocks} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <div className="space-y-4">
+              {editorMode === "visual" ? (
+                <ScrollArea className="max-h-[calc(100vh-260px)]">
+                  <VisualBlockEditor blocks={blocks} onChange={handleBlocksChange} channel="website" />
+                </ScrollArea>
+              ) : (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm">Raw JSON Editor</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Textarea
+                      value={rawJson}
+                      onChange={(e) => setRawJson(e.target.value)}
+                      className="font-mono text-sm min-h-[400px] resize-y"
+                      data-testid="textarea-content-editor"
+                    />
+                  </CardContent>
+                </Card>
+              )}
+              <DeploySection
+                page={selectedPage}
+                deployNote={deployNote}
+                setDeployNote={setDeployNote}
+                deployMutation={deployMutation}
+              />
+              <VersionSection
+                versions={versions}
+                testVersions={testVersions}
+                prodVersions={prodVersions}
+                selectedPage={selectedPage}
+                showVersionDialog={showVersionDialog}
+                setShowVersionDialog={setShowVersionDialog}
+                restoreMutation={restoreMutation}
+              />
+              <div className="flex gap-2 flex-wrap">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive"
+                  onClick={() => {
+                    if (confirm("Are you sure you want to delete this page? All versions will be lost.")) {
+                      deletePageMutation.mutate(selectedPage.id);
+                    }
+                  }}
+                  data-testid="button-delete-page"
+                >
+                  <Trash2 className="w-4 h-4 mr-1" />
+                  Delete Page
+                </Button>
+              </div>
+            </div>
+            <div className="space-y-4">
+              <Card>
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Eye className="w-4 h-4" />
+                      Preview
+                    </CardTitle>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Tabs value={previewEnv} onValueChange={(v) => setPreviewEnv(v as any)}>
+                        <TabsList>
+                          <TabsTrigger value="draft" data-testid="tab-preview-draft">
+                            <Edit3 className="w-3 h-3 mr-1" />Draft
+                          </TabsTrigger>
+                          <TabsTrigger value="test" disabled={!selectedPage.testContent} data-testid="tab-preview-test">
+                            <TestTube className="w-3 h-3 mr-1" />Test
+                          </TabsTrigger>
+                          <TabsTrigger value="production" disabled={!selectedPage.productionContent} data-testid="tab-preview-production">
+                            <Rocket className="w-3 h-3 mr-1" />Live
+                          </TabsTrigger>
+                        </TabsList>
+                      </Tabs>
+                      <Button variant="outline" size="sm" onClick={handleOpenPreview} data-testid="button-preview-external">
+                        <ExternalLink className="w-4 h-4" />
+                      </Button>
+                    </div>
                   </div>
-                )}
-              </TabsContent>
-              <TabsContent value="production">
-                {prodVersions.length === 0 ? (
-                  <p className="text-sm text-muted-foreground p-4 text-center">No production versions yet</p>
-                ) : (
-                  <div className="space-y-2">
-                    {prodVersions.map((v) => (
-                      <VersionRow key={v.id} version={v} onRestore={() => restoreMutation.mutate({ pageId: selectedPage.id, versionId: v.id })} isRestoring={restoreMutation.isPending} />
-                    ))}
+                </CardHeader>
+                <CardContent>
+                  <div className="border rounded-md overflow-hidden min-h-[400px]" data-testid="preview-panel">
+                    {previewEnv !== "draft" && (
+                      <div className={`p-2 text-xs flex items-center gap-1 ${previewEnv === "test" ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-green-500/10 text-green-700 dark:text-green-400"}`}>
+                        {previewEnv === "test" ? <TestTube className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
+                        {previewEnv === "test" ? "Test Environment Preview" : "Production (Live) Content"}
+                        {previewEnv === "test" && selectedPage.testDeployedAt && <span className="ml-auto">{formatTimeAgo(selectedPage.testDeployedAt)}</span>}
+                        {previewEnv === "production" && selectedPage.productionDeployedAt && <span className="ml-auto">{formatTimeAgo(selectedPage.productionDeployedAt)}</span>}
+                      </div>
+                    )}
+                    {previewEnv === "draft" ? (
+                      <WebsiteBlocksPreview blocks={blocks} />
+                    ) : (
+                      <DeployedPreview page={selectedPage} env={previewEnv} />
+                    )}
                   </div>
-                )}
-              </TabsContent>
-            </Tabs>
-          </DialogContent>
-        </Dialog>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -394,7 +455,7 @@ export default function CmsPage() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-semibold" data-testid="text-cms-title">Content Management</h1>
-          <p className="text-sm text-muted-foreground">Manage website and app content with version-controlled deployments</p>
+          <p className="text-sm text-muted-foreground">Visual builder for website and app content</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {pages.length === 0 && (
@@ -599,6 +660,130 @@ function PageCard({ page, onClick }: { page: CmsPage; onClick: () => void }) {
   );
 }
 
+function DeploySection({ page, deployNote, setDeployNote, deployMutation }: {
+  page: CmsPage; deployNote: string; setDeployNote: (v: string) => void; deployMutation: any;
+}) {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Deploy</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div>
+          <Label className="text-sm text-muted-foreground mb-1 block">Deploy Note (optional)</Label>
+          <Input
+            value={deployNote}
+            onChange={(e) => setDeployNote(e.target.value)}
+            placeholder="e.g., Updated hero section copy"
+            data-testid="input-deploy-note"
+          />
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            onClick={() => deployMutation.mutate({ id: page.id, env: "test", note: deployNote })}
+            disabled={deployMutation.isPending}
+            data-testid="button-deploy-test"
+          >
+            <TestTube className="w-4 h-4 mr-1" />
+            Deploy to Test
+          </Button>
+          <Button
+            onClick={() => deployMutation.mutate({ id: page.id, env: "production", note: deployNote })}
+            disabled={deployMutation.isPending || !page.testContent}
+            data-testid="button-deploy-production"
+          >
+            <Rocket className="w-4 h-4 mr-1" />
+            Deploy to Production
+          </Button>
+        </div>
+        {!page.testContent && (
+          <p className="text-xs text-muted-foreground flex items-center gap-1">
+            <AlertCircle className="w-3 h-3" />
+            Deploy to Test first before promoting to Production
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function VersionSection({ versions, testVersions, prodVersions, selectedPage, showVersionDialog, setShowVersionDialog, restoreMutation }: {
+  versions: CmsVersion[]; testVersions: CmsVersion[]; prodVersions: CmsVersion[];
+  selectedPage: CmsPage; showVersionDialog: boolean; setShowVersionDialog: (v: boolean) => void; restoreMutation: any;
+}) {
+  return (
+    <>
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <History className="w-4 h-4" />
+            Version History
+          </CardTitle>
+          <Button variant="outline" size="sm" onClick={() => setShowVersionDialog(true)} data-testid="button-view-versions">
+            View All ({versions.length})
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {versions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No deployments yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {versions.slice(0, 3).map((v) => (
+                <div key={v.id} className="flex items-center justify-between gap-2 p-2 rounded-md border text-sm">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Badge variant={v.environment === "production" ? "default" : "secondary"} className="text-xs capitalize shrink-0">
+                      {v.environment === "production" ? "Prod" : "Test"} v{v.versionNumber}
+                    </Badge>
+                    <span className="truncate text-muted-foreground">{v.note}</span>
+                  </div>
+                  <span className="text-xs text-muted-foreground shrink-0">{formatTimeAgo(v.createdAt)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={showVersionDialog} onOpenChange={setShowVersionDialog}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Version History — {selectedPage.name}</DialogTitle>
+          </DialogHeader>
+          <Tabs defaultValue="test">
+            <TabsList className="mb-3">
+              <TabsTrigger value="test">Test ({testVersions.length}/5)</TabsTrigger>
+              <TabsTrigger value="production">Production ({prodVersions.length}/5)</TabsTrigger>
+            </TabsList>
+            <TabsContent value="test">
+              {testVersions.length === 0 ? (
+                <p className="text-sm text-muted-foreground p-4 text-center">No test versions yet</p>
+              ) : (
+                <div className="space-y-2">
+                  {testVersions.map((v) => (
+                    <VersionRow key={v.id} version={v} onRestore={() => restoreMutation.mutate({ pageId: selectedPage.id, versionId: v.id })} isRestoring={restoreMutation.isPending} />
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+            <TabsContent value="production">
+              {prodVersions.length === 0 ? (
+                <p className="text-sm text-muted-foreground p-4 text-center">No production versions yet</p>
+              ) : (
+                <div className="space-y-2">
+                  {prodVersions.map((v) => (
+                    <VersionRow key={v.id} version={v} onRestore={() => restoreMutation.mutate({ pageId: selectedPage.id, versionId: v.id })} isRestoring={restoreMutation.isPending} />
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 function VersionRow({ version, onRestore, isRestoring }: { version: CmsVersion; onRestore: () => void; isRestoring: boolean }) {
   return (
     <div className="flex items-center justify-between gap-3 p-3 border rounded-md" data-testid={`version-${version.id}`}>
@@ -619,7 +804,8 @@ function VersionRow({ version, onRestore, isRestoring }: { version: CmsVersion; 
   );
 }
 
-function ContentPreview({ content, page }: { content: any; page: CmsPage }) {
+function DeployedPreview({ page, env }: { page: CmsPage; env: string }) {
+  const content = env === "test" ? page.testContent : page.productionContent;
   if (!content) {
     return (
       <div className="flex flex-col items-center justify-center h-[300px] text-muted-foreground">
@@ -628,7 +814,6 @@ function ContentPreview({ content, page }: { content: any; page: CmsPage }) {
       </div>
     );
   }
-
   let data: any;
   try {
     data = typeof content === "string" ? JSON.parse(content) : content;
@@ -640,147 +825,7 @@ function ContentPreview({ content, page }: { content: any; page: CmsPage }) {
       </div>
     );
   }
-  if (!data || typeof data !== "object") {
-    return (
-      <div className="flex flex-col items-center justify-center h-[300px] text-muted-foreground">
-        <FileText className="w-8 h-8 mb-2" />
-        <p className="text-sm">Empty content</p>
-      </div>
-    );
-  }
 
-  if (page.channel === "app" && page.category === "onboarding" && data.screens) {
-    return (
-      <div className="space-y-4">
-        <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">App Onboarding Screens</div>
-        <div className="flex gap-3 overflow-x-auto pb-2">
-          {data.screens.map((screen: any, i: number) => (
-            <div key={i} className="min-w-[140px] border rounded-lg p-3 bg-background text-center shrink-0">
-              <div className="w-10 h-10 bg-muted rounded-full mx-auto mb-2" />
-              <p className="text-sm font-medium">{screen.title}</p>
-              <p className="text-xs text-muted-foreground">{screen.subtitle}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (page.channel === "app" && data.quickActions) {
-    return (
-      <div className="space-y-4">
-        {data.heroTitle && <h3 className="text-lg font-semibold">{data.heroTitle}</h3>}
-        {data.showUsageWidget && (
-          <div className="border rounded-md p-3 bg-background">
-            <p className="text-xs text-muted-foreground mb-1">Data Usage</p>
-            <div className="h-2 bg-muted rounded-full"><div className="h-2 bg-primary rounded-full w-2/3" /></div>
-          </div>
-        )}
-        {data.quickActions && (
-          <div className="grid grid-cols-2 gap-2">
-            {data.quickActions.map((action: string, i: number) => (
-              <div key={i} className="border rounded-md p-2 text-center text-sm bg-background">{action}</div>
-            ))}
-          </div>
-        )}
-        {data.promotionBanner && (
-          <div className="border rounded-md p-3 bg-primary/5">
-            <p className="text-sm font-medium">{data.promotionBanner.title}</p>
-            <p className="text-xs text-muted-foreground">{data.promotionBanner.subtitle}</p>
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  if (data.templates) {
-    return (
-      <div className="space-y-3">
-        <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Notification Templates</div>
-        {data.templates.map((t: any, i: number) => (
-          <div key={i} className="border rounded-md p-3 bg-background">
-            <div className="flex items-center gap-2 mb-1">
-              <Bell className="w-3 h-3" />
-              <span className="text-sm font-medium">{t.title}</span>
-            </div>
-            <p className="text-xs text-muted-foreground">{t.body}</p>
-            <Badge variant="outline" className="text-xs mt-2">{t.trigger}</Badge>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (data.items && data.items[0]?.q) {
-    return (
-      <div className="space-y-3">
-        {data.title && <h3 className="text-lg font-semibold">{data.title}</h3>}
-        {data.subtitle && <p className="text-sm text-muted-foreground">{data.subtitle}</p>}
-        {data.items.map((item: any, i: number) => (
-          <div key={i} className="border rounded-md p-3 bg-background">
-            <p className="text-sm font-medium mb-1">{item.q}</p>
-            <p className="text-xs text-muted-foreground">{item.a}</p>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      {data.title && <h3 className="text-lg font-semibold">{data.title}</h3>}
-      {data.subtitle && <p className="text-sm text-muted-foreground">{data.subtitle}</p>}
-      {data.body && <p className="text-sm">{data.body}</p>}
-      {data.ctaText && (
-        <Button size="sm" variant="outline">{data.ctaText}</Button>
-      )}
-      {data.sections && data.sections.map((section: any, i: number) => (
-        <div key={i} className="border rounded-md p-3 bg-background">
-          <p className="text-sm font-medium mb-2">{section.title || section.type}</p>
-          {section.items && (
-            <div className={section.type === "stats" ? "flex gap-4 flex-wrap" : "space-y-1"}>
-              {section.items.map((item: any, j: number) => (
-                <div key={j} className={section.type === "stats" ? "text-center" : ""}>
-                  {typeof item === "string" ? (
-                    <p className="text-xs text-muted-foreground flex items-center gap-1"><CheckCircle2 className="w-3 h-3 text-green-500" />{item}</p>
-                  ) : (
-                    <>
-                      <p className="text-lg font-semibold">{item.value}</p>
-                      <p className="text-xs text-muted-foreground">{item.label}</p>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
-      {data.email && (
-        <div className="border rounded-md p-3 bg-background space-y-1">
-          <p className="text-xs text-muted-foreground">Contact Info</p>
-          <p className="text-sm">{data.email}</p>
-          {data.phone && <p className="text-sm">{data.phone}</p>}
-          {data.address && <p className="text-sm">{data.address}</p>}
-        </div>
-      )}
-      {data.showPlansGrid && (
-        <div className="border rounded-md p-3 bg-background text-center">
-          <p className="text-sm text-muted-foreground">Dynamic Plans Grid</p>
-          <p className="text-xs text-muted-foreground">(Populated from plans database)</p>
-        </div>
-      )}
-      {data.showContactForm && (
-        <div className="border rounded-md p-3 bg-background">
-          <p className="text-sm text-muted-foreground mb-2">Contact Form</p>
-          <div className="space-y-2">
-            <div className="h-8 bg-muted rounded" />
-            <div className="h-8 bg-muted rounded" />
-            <div className="h-16 bg-muted rounded" />
-          </div>
-        </div>
-      )}
-      {data.lastUpdated && <p className="text-xs text-muted-foreground">Last updated: {data.lastUpdated}</p>}
-      {data.footnote && <p className="text-xs text-muted-foreground italic">{data.footnote}</p>}
-    </div>
-  );
+  const blocks = data?.blocks || contentToBlocks(data, page.channel);
+  return <WebsiteBlocksPreview blocks={blocks} />;
 }
