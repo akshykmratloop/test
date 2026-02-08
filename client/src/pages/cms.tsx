@@ -11,7 +11,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Globe, Smartphone, FileText, ChevronLeft, Rocket, TestTube, Eye,
   Clock, History, RotateCcw, Plus, Trash2, Search, Edit3, Save,
@@ -245,54 +244,56 @@ export default function CmsPage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
-            <Button
-              variant={editorMode === "visual" ? "default" : "outline"}
-              size="sm"
-              onClick={() => handleEditorModeSwitch("visual")}
-              data-testid="button-mode-visual"
-            >
-              <Blocks className="w-4 h-4 mr-1" />
-              Visual Builder
-            </Button>
-            <Button
-              variant={editorMode === "code" ? "default" : "outline"}
-              size="sm"
-              onClick={() => handleEditorModeSwitch("code")}
-              data-testid="button-mode-code"
-            >
-              <Code2 className="w-4 h-4 mr-1" />
-              Raw JSON
-            </Button>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button size="sm" onClick={handleSaveDraft} disabled={saveDraftMutation.isPending} data-testid="button-save-draft">
-              <Save className="w-4 h-4 mr-1" />
-              Save Draft
-            </Button>
-            {isWebsite && (
-              <Button variant="outline" size="sm" onClick={handleOpenPreview} data-testid="button-preview-tab">
-                <ExternalLink className="w-4 h-4 mr-1" />
-                Preview in New Tab
-              </Button>
-            )}
-          </div>
-        </div>
+        <Card>
+          <CardContent className="p-3">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-1 p-0.5 rounded-md bg-muted">
+                <button
+                  onClick={() => handleEditorModeSwitch("visual")}
+                  className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${editorMode === "visual" ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  data-testid="button-mode-visual"
+                >
+                  <Blocks className="w-3.5 h-3.5 inline-block mr-1.5 -mt-0.5" />
+                  Visual
+                </button>
+                <button
+                  onClick={() => handleEditorModeSwitch("code")}
+                  className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${editorMode === "code" ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  data-testid="button-mode-code"
+                >
+                  <Code2 className="w-3.5 h-3.5 inline-block mr-1.5 -mt-0.5" />
+                  JSON
+                </button>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Badge variant="outline" className="text-xs">
+                  {blocks.length} {blocks.length === 1 ? "block" : "blocks"}
+                </Badge>
+                <Button size="sm" onClick={handleSaveDraft} disabled={saveDraftMutation.isPending} data-testid="button-save-draft">
+                  <Save className="w-4 h-4 mr-1" />
+                  Save Draft
+                </Button>
+                {isWebsite && (
+                  <Button variant="outline" size="sm" onClick={handleOpenPreview} data-testid="button-preview-tab">
+                    <ExternalLink className="w-4 h-4 mr-1" />
+                    Preview
+                  </Button>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         {isApp ? (
           <div className="grid grid-cols-1 xl:grid-cols-[1fr,380px] gap-4">
             <div className="space-y-4">
               {editorMode === "visual" ? (
-                <ScrollArea className="max-h-[calc(100vh-260px)]">
+                <div className="max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
                   <VisualBlockEditor blocks={blocks} onChange={handleBlocksChange} channel="app" />
-                </ScrollArea>
+                </div>
               ) : (
                 <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">Raw JSON Editor</CardTitle>
-                  </CardHeader>
-                  <CardContent>
+                  <CardContent className="p-4">
                     <Textarea
                       value={rawJson}
                       onChange={(e) => setRawJson(e.target.value)}
@@ -335,7 +336,7 @@ export default function CmsPage() {
               </div>
             </div>
             <div className="space-y-4">
-              <div className="sticky top-4">
+              <div className="sticky top-4 z-10">
                 <p className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
                   <Smartphone className="w-4 h-4" />App Preview
                 </p>
@@ -347,15 +348,12 @@ export default function CmsPage() {
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div className="space-y-4">
               {editorMode === "visual" ? (
-                <ScrollArea className="max-h-[calc(100vh-260px)]">
+                <div className="max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
                   <VisualBlockEditor blocks={blocks} onChange={handleBlocksChange} channel="website" />
-                </ScrollArea>
+                </div>
               ) : (
                 <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">Raw JSON Editor</CardTitle>
-                  </CardHeader>
-                  <CardContent>
+                  <CardContent className="p-4">
                     <Textarea
                       value={rawJson}
                       onChange={(e) => setRawJson(e.target.value)}
@@ -398,51 +396,51 @@ export default function CmsPage() {
               </div>
             </div>
             <div className="space-y-4">
-              <Card>
-                <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Eye className="w-4 h-4" />
-                      Preview
-                    </CardTitle>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Tabs value={previewEnv} onValueChange={(v) => setPreviewEnv(v as any)}>
-                        <TabsList>
-                          <TabsTrigger value="draft" data-testid="tab-preview-draft">
-                            <Edit3 className="w-3 h-3 mr-1" />Draft
-                          </TabsTrigger>
-                          <TabsTrigger value="test" disabled={!selectedPage.testContent} data-testid="tab-preview-test">
-                            <TestTube className="w-3 h-3 mr-1" />Test
-                          </TabsTrigger>
-                          <TabsTrigger value="production" disabled={!selectedPage.productionContent} data-testid="tab-preview-production">
-                            <Rocket className="w-3 h-3 mr-1" />Live
-                          </TabsTrigger>
-                        </TabsList>
-                      </Tabs>
-                      <Button variant="outline" size="sm" onClick={handleOpenPreview} data-testid="button-preview-external">
-                        <ExternalLink className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="border rounded-md overflow-hidden min-h-[400px]" data-testid="preview-panel">
-                    {previewEnv !== "draft" && (
-                      <div className={`p-2 text-xs flex items-center gap-1 ${previewEnv === "test" ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-green-500/10 text-green-700 dark:text-green-400"}`}>
-                        {previewEnv === "test" ? <TestTube className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
-                        {previewEnv === "test" ? "Test Environment Preview" : "Production (Live) Content"}
-                        {previewEnv === "test" && selectedPage.testDeployedAt && <span className="ml-auto">{formatTimeAgo(selectedPage.testDeployedAt)}</span>}
-                        {previewEnv === "production" && selectedPage.productionDeployedAt && <span className="ml-auto">{formatTimeAgo(selectedPage.productionDeployedAt)}</span>}
+              <div className="sticky top-4 z-10">
+                <Card>
+                  <CardContent className="p-3">
+                    <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                      <p className="text-sm font-medium flex items-center gap-2">
+                        <Eye className="w-4 h-4" />
+                        Preview
+                      </p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Tabs value={previewEnv} onValueChange={(v) => setPreviewEnv(v as any)}>
+                          <TabsList>
+                            <TabsTrigger value="draft" data-testid="tab-preview-draft">
+                              <Edit3 className="w-3 h-3 mr-1" />Draft
+                            </TabsTrigger>
+                            <TabsTrigger value="test" disabled={!selectedPage.testContent} data-testid="tab-preview-test">
+                              <TestTube className="w-3 h-3 mr-1" />Test
+                            </TabsTrigger>
+                            <TabsTrigger value="production" disabled={!selectedPage.productionContent} data-testid="tab-preview-production">
+                              <Rocket className="w-3 h-3 mr-1" />Live
+                            </TabsTrigger>
+                          </TabsList>
+                        </Tabs>
+                        <Button variant="outline" size="sm" onClick={handleOpenPreview} data-testid="button-preview-external">
+                          <ExternalLink className="w-4 h-4" />
+                        </Button>
                       </div>
-                    )}
-                    {previewEnv === "draft" ? (
-                      <WebsiteBlocksPreview blocks={blocks} />
-                    ) : (
-                      <DeployedPreview page={selectedPage} env={previewEnv} />
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
+                    </div>
+                    <div className="border rounded-md overflow-hidden min-h-[400px] max-h-[calc(100vh-340px)] overflow-y-auto" data-testid="preview-panel">
+                      {previewEnv !== "draft" && (
+                        <div className={`p-2 text-xs flex items-center gap-1 ${previewEnv === "test" ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-green-500/10 text-green-700 dark:text-green-400"}`}>
+                          {previewEnv === "test" ? <TestTube className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
+                          {previewEnv === "test" ? "Test Environment Preview" : "Production (Live) Content"}
+                          {previewEnv === "test" && selectedPage.testDeployedAt && <span className="ml-auto">{formatTimeAgo(selectedPage.testDeployedAt)}</span>}
+                          {previewEnv === "production" && selectedPage.productionDeployedAt && <span className="ml-auto">{formatTimeAgo(selectedPage.productionDeployedAt)}</span>}
+                        </div>
+                      )}
+                      {previewEnv === "draft" ? (
+                        <WebsiteBlocksPreview blocks={blocks} />
+                      ) : (
+                        <DeployedPreview page={selectedPage} env={previewEnv} />
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
             </div>
           </div>
         )}
