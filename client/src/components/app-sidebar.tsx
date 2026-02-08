@@ -3,7 +3,7 @@ import { useAuth } from "@/lib/auth";
 import {
   LayoutDashboard, Users, UserPlus, CreditCard, FileCheck, BarChart3,
   Settings, Globe, LogOut, Smartphone, Activity, AlertTriangle,
-  Building2, HandCoins, Bell, UserCog, Code, Link2, Plug
+  Building2, HandCoins, Bell, UserCog, Code, Link2, Plug, FileText
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
@@ -32,6 +32,7 @@ const adminMenuItems = [
   { title: "Affiliates", url: "/affiliates", icon: Link2 },
   { title: "Partner API", url: "/partner-api", icon: Code },
   { title: "Integrations", url: "/integrations", icon: Plug },
+  { title: "CMS", url: "/cms", icon: FileText },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 

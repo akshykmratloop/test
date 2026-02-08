@@ -426,3 +426,42 @@ export type InsertOrderPipelineStage = z.infer<typeof insertOrderPipelineStageSc
 export type OrderPipelineStage = typeof orderPipelineStages.$inferSelect;
 export type InsertAffiliateReferral = z.infer<typeof insertAffiliateReferralSchema>;
 export type AffiliateReferral = typeof affiliateReferrals.$inferSelect;
+
+export const cmsEnvironmentEnum = pgEnum("cms_environment", ["draft", "test", "production"]);
+export const cmsChannelEnum = pgEnum("cms_channel", ["website", "app"]);
+
+export const cmsPages = pgTable("cms_pages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  channel: cmsChannelEnum("channel").notNull().default("website"),
+  category: text("category").notNull().default("page"),
+  draftContent: jsonb("draft_content").default({}),
+  testContent: jsonb("test_content"),
+  productionContent: jsonb("production_content"),
+  testVersion: integer("test_version"),
+  productionVersion: integer("production_version"),
+  testDeployedAt: timestamp("test_deployed_at"),
+  productionDeployedAt: timestamp("production_deployed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const cmsVersions = pgTable("cms_versions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  pageId: varchar("page_id").notNull(),
+  versionNumber: integer("version_number").notNull(),
+  content: jsonb("content").notNull(),
+  environment: cmsEnvironmentEnum("environment").notNull(),
+  deployedBy: varchar("deployed_by"),
+  note: text("note"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertCmsPageSchema = createInsertSchema(cmsPages).omit({ id: true, createdAt: true, updatedAt: true, testDeployedAt: true, productionDeployedAt: true });
+export const insertCmsVersionSchema = createInsertSchema(cmsVersions).omit({ id: true, createdAt: true });
+
+export type InsertCmsPage = z.infer<typeof insertCmsPageSchema>;
+export type CmsPage = typeof cmsPages.$inferSelect;
+export type InsertCmsVersion = z.infer<typeof insertCmsVersionSchema>;
+export type CmsVersion = typeof cmsVersions.$inferSelect;

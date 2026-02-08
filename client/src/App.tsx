@@ -37,6 +37,7 @@ import AffiliatesPage from "@/pages/affiliates";
 import PartnerProfilePage from "@/pages/partner-profile";
 import ReferralPage from "@/pages/referral";
 import IntegrationsPage from "@/pages/integrations";
+import CmsPage from "@/pages/cms";
 import NotFound from "@/pages/not-found";
 
 function PartnerAwareDashboard() {
@@ -71,6 +72,7 @@ function Router() {
       <Route path="/affiliates" component={AffiliatesPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route path="/integrations" component={IntegrationsPage} />
+      <Route path="/cms" component={CmsPage} />
       <Route component={NotFound} />
     </Switch>
   );

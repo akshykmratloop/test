@@ -2008,5 +2008,113 @@ export async function registerRoutes(
     res.json(plans);
   });
 
+  // CMS Routes
+  app.get("/api/cms/pages", requireAuth, async (req, res) => {
+    const channel = req.query.channel as string | undefined;
+    const pages = await storage.getCmsPages(channel);
+    res.json(pages);
+  });
+
+  app.get("/api/cms/pages/:id", requireAuth, async (req, res) => {
+    const page = await storage.getCmsPage(req.params.id);
+    if (!page) return res.status(404).json({ message: "Page not found" });
+    res.json(page);
+  });
+
+  app.post("/api/cms/pages", requireAdmin, async (req, res) => {
+    const page = await storage.createCmsPage(req.body);
+    res.status(201).json(page);
+  });
+
+  app.patch("/api/cms/pages/:id", requireAdmin, async (req, res) => {
+    const page = await storage.updateCmsPage(req.params.id, req.body);
+    res.json(page);
+  });
+
+  app.delete("/api/cms/pages/:id", requireAdmin, async (req, res) => {
+    await storage.deleteCmsPage(req.params.id);
+    res.json({ success: true });
+  });
+
+  app.get("/api/cms/pages/:id/versions", requireAuth, async (req, res) => {
+    const versions = await storage.getCmsVersions(req.params.id);
+    res.json(versions);
+  });
+
+  app.post("/api/cms/pages/:id/deploy/:env", requireAdmin, async (req, res) => {
+    const { id, env } = req.params;
+    if (!["test", "production"].includes(env)) return res.status(400).json({ message: "Invalid environment" });
+    const page = await storage.getCmsPage(id);
+    if (!page) return res.status(404).json({ message: "Page not found" });
+
+    if (env === "production" && !page.testContent) {
+      return res.status(400).json({ message: "Must deploy to Test environment first before promoting to Production" });
+    }
+    const contentToDeploy = env === "test" ? page.draftContent : page.testContent;
+    const existingVersions = await storage.getCmsVersions(id);
+    const envVersions = existingVersions.filter((v: any) => v.environment === env);
+    const nextVersionNum = envVersions.length > 0 ? Math.max(...envVersions.map((v: any) => v.versionNumber)) + 1 : 1;
+
+    await storage.createCmsVersion({
+      pageId: id,
+      versionNumber: nextVersionNum,
+      content: contentToDeploy as any,
+      environment: env as any,
+      deployedBy: (req as any).user?.id || null,
+      note: req.body.note || `Deployed to ${env} v${nextVersionNum}`,
+    });
+
+    await storage.deleteOldCmsVersions(id, env, 5);
+
+    const updateData: any = {};
+    if (env === "test") {
+      updateData.testContent = contentToDeploy;
+      updateData.testVersion = nextVersionNum;
+      updateData.testDeployedAt = new Date();
+    } else {
+      updateData.productionContent = contentToDeploy;
+      updateData.productionVersion = nextVersionNum;
+      updateData.productionDeployedAt = new Date();
+    }
+
+    const updated = await storage.updateCmsPage(id, updateData);
+    res.json({ page: updated, version: nextVersionNum, environment: env });
+  });
+
+  app.post("/api/cms/pages/:id/restore/:versionId", requireAdmin, async (req, res) => {
+    const { id, versionId } = req.params;
+    const page = await storage.getCmsPage(id);
+    if (!page) return res.status(404).json({ message: "Page not found" });
+    const versions = await storage.getCmsVersions(id);
+    const version = versions.find((v: any) => v.id === versionId);
+    if (!version) return res.status(404).json({ message: "Version not found" });
+    const updated = await storage.updateCmsPage(id, { draftContent: version.content as any });
+    res.json(updated);
+  });
+
+  app.post("/api/cms/seed", requireAdmin, async (req, res) => {
+    const existing = await storage.getCmsPages();
+    if (existing.length > 0) return res.json({ message: "CMS pages already seeded", count: existing.length });
+
+    const defaultPages = [
+      { name: "Home Page", slug: "home", channel: "website" as const, category: "landing", draftContent: { title: "Welcome to Our Network", subtitle: "Fast, reliable mobile service for everyone", heroImage: "", ctaText: "Get Started", ctaLink: "/plans", sections: [{ type: "features", title: "Why Choose Us", items: ["Nationwide 5G Coverage", "No Hidden Fees", "24/7 Customer Support", "Flexible Plans"] }, { type: "stats", items: [{ label: "Customers", value: "50K+" }, { label: "Countries", value: "5" }, { label: "Uptime", value: "99.9%" }] }] } },
+      { name: "About Us", slug: "about", channel: "website" as const, category: "landing", draftContent: { title: "About Our Company", subtitle: "Building the future of mobile connectivity", body: "We are a next-generation mobile virtual network operator committed to delivering exceptional value and service.", heroImage: "", team: [] } },
+      { name: "Plans & Pricing", slug: "plans", channel: "website" as const, category: "commercial", draftContent: { title: "Choose Your Plan", subtitle: "Simple, transparent pricing with no surprises", showPlansGrid: true, footnote: "All plans include free EU roaming. Fair usage policy applies." } },
+      { name: "Contact Us", slug: "contact", channel: "website" as const, category: "support", draftContent: { title: "Get In Touch", subtitle: "We're here to help", email: "support@mvno.com", phone: "+44 800 123 4567", address: "London, United Kingdom", showContactForm: true } },
+      { name: "FAQ", slug: "faq", channel: "website" as const, category: "support", draftContent: { title: "Frequently Asked Questions", items: [{ q: "How do I activate my SIM?", a: "Simply insert your SIM card and follow the on-screen instructions." }, { q: "Can I keep my number?", a: "Yes, we support number porting from all major carriers." }, { q: "What coverage do you offer?", a: "We offer nationwide 4G/5G coverage across the UK." }] } },
+      { name: "Terms & Conditions", slug: "terms", channel: "website" as const, category: "legal", draftContent: { title: "Terms & Conditions", lastUpdated: "2026-01-01", body: "These terms govern your use of our mobile services..." } },
+      { name: "Privacy Policy", slug: "privacy", channel: "website" as const, category: "legal", draftContent: { title: "Privacy Policy", lastUpdated: "2026-01-01", body: "We are committed to protecting your personal data..." } },
+      { name: "App Onboarding", slug: "app-onboarding", channel: "app" as const, category: "onboarding", draftContent: { screens: [{ title: "Welcome", subtitle: "Get started with your mobile service", image: "" }, { title: "Choose a Plan", subtitle: "Pick the perfect plan for your needs", image: "" }, { title: "Activate", subtitle: "Your SIM is ready to go", image: "" }] } },
+      { name: "App Dashboard", slug: "app-dashboard", channel: "app" as const, category: "navigation", draftContent: { heroTitle: "Hi, {{firstName}}", showUsageWidget: true, showQuickActions: true, quickActions: ["Top Up", "View Plans", "Support", "Refer a Friend"], promotionBanner: { title: "Upgrade to Premium", subtitle: "Get unlimited data for just $34.99/mo", ctaText: "Upgrade Now" } } },
+      { name: "App Profile", slug: "app-profile", channel: "app" as const, category: "account", draftContent: { sections: ["Personal Details", "Billing Info", "Notification Preferences", "Security Settings"], showAvatarUpload: true } },
+      { name: "Push Notifications", slug: "push-notifications", channel: "app" as const, category: "notifications", draftContent: { templates: [{ trigger: "payment_success", title: "Payment Received", body: "Your payment of {{amount}} has been processed successfully." }, { trigger: "data_80pct", title: "Data Usage Alert", body: "You've used 80% of your data allowance." }, { trigger: "plan_renewal", title: "Plan Renewed", body: "Your {{planName}} plan has been renewed for another month." }] } },
+    ];
+
+    for (const p of defaultPages) {
+      await storage.createCmsPage(p);
+    }
+    res.json({ message: "CMS pages seeded", count: defaultPages.length });
+  });
+
   return httpServer;
 }

@@ -11,9 +11,11 @@ import {
   type AffiliateReferral, type InsertAffiliateReferral,
   type OrderSource, type InsertOrderSource,
   type OrderPipelineStage, type InsertOrderPipelineStage,
+  type CmsPage, type InsertCmsPage,
+  type CmsVersion, type InsertCmsVersion,
   users, partners, kycRecords, plans, subscriptions, usageRecords, payments, paymentReminders, countries, simInventory,
   partnerApiKeys, partnerSubUsers, paymentLinks, partnerDocuments, affiliateReferrals,
-  orderSources, orderPipelineStages
+  orderSources, orderPipelineStages, cmsPages, cmsVersions
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gte, lte, desc, sql, ne, isNull, inArray } from "drizzle-orm";
@@ -114,6 +116,18 @@ export interface IStorage {
   deleteOrderPipelineStage(id: string): Promise<void>;
 
   updateSubscription(id: string, data: Partial<Subscription>): Promise<Subscription>;
+
+  getCmsPages(channel?: string): Promise<CmsPage[]>;
+  getCmsPage(id: string): Promise<CmsPage | undefined>;
+  getCmsPageBySlug(slug: string): Promise<CmsPage | undefined>;
+  createCmsPage(page: InsertCmsPage): Promise<CmsPage>;
+  updateCmsPage(id: string, data: Partial<CmsPage>): Promise<CmsPage>;
+  deleteCmsPage(id: string): Promise<void>;
+
+  getCmsVersions(pageId: string): Promise<CmsVersion[]>;
+  createCmsVersion(version: InsertCmsVersion): Promise<CmsVersion>;
+  deleteCmsVersion(id: string): Promise<void>;
+  deleteOldCmsVersions(pageId: string, environment: string, keepCount: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -515,6 +529,63 @@ export class DatabaseStorage implements IStorage {
   async updateSubscription(id: string, data: Partial<Subscription>): Promise<Subscription> {
     const [s] = await db.update(subscriptions).set(data).where(eq(subscriptions.id, id)).returning();
     return s;
+  }
+
+  async getCmsPages(channel?: string): Promise<CmsPage[]> {
+    if (channel) {
+      return db.select().from(cmsPages).where(eq(cmsPages.channel, channel as any)).orderBy(cmsPages.name);
+    }
+    return db.select().from(cmsPages).orderBy(cmsPages.name);
+  }
+
+  async getCmsPage(id: string): Promise<CmsPage | undefined> {
+    const [p] = await db.select().from(cmsPages).where(eq(cmsPages.id, id));
+    return p || undefined;
+  }
+
+  async getCmsPageBySlug(slug: string): Promise<CmsPage | undefined> {
+    const [p] = await db.select().from(cmsPages).where(eq(cmsPages.slug, slug));
+    return p || undefined;
+  }
+
+  async createCmsPage(page: InsertCmsPage): Promise<CmsPage> {
+    const [p] = await db.insert(cmsPages).values(page).returning();
+    return p;
+  }
+
+  async updateCmsPage(id: string, data: Partial<CmsPage>): Promise<CmsPage> {
+    const [p] = await db.update(cmsPages).set({ ...data, updatedAt: new Date() }).where(eq(cmsPages.id, id)).returning();
+    return p;
+  }
+
+  async deleteCmsPage(id: string): Promise<void> {
+    await db.delete(cmsVersions).where(eq(cmsVersions.pageId, id));
+    await db.delete(cmsPages).where(eq(cmsPages.id, id));
+  }
+
+  async getCmsVersions(pageId: string): Promise<CmsVersion[]> {
+    return db.select().from(cmsVersions).where(eq(cmsVersions.pageId, pageId)).orderBy(desc(cmsVersions.createdAt));
+  }
+
+  async createCmsVersion(version: InsertCmsVersion): Promise<CmsVersion> {
+    const [v] = await db.insert(cmsVersions).values(version).returning();
+    return v;
+  }
+
+  async deleteCmsVersion(id: string): Promise<void> {
+    await db.delete(cmsVersions).where(eq(cmsVersions.id, id));
+  }
+
+  async deleteOldCmsVersions(pageId: string, environment: string, keepCount: number): Promise<void> {
+    const versions = await db.select().from(cmsVersions)
+      .where(and(eq(cmsVersions.pageId, pageId), eq(cmsVersions.environment, environment as any)))
+      .orderBy(desc(cmsVersions.createdAt));
+    if (versions.length > keepCount) {
+      const toDelete = versions.slice(keepCount);
+      for (const v of toDelete) {
+        await db.delete(cmsVersions).where(eq(cmsVersions.id, v.id));
+      }
+    }
   }
 }
 
